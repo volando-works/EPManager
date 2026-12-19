@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Catalog") }}{% endblock %}
+{% block content %}
+{% set view_names = {"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")} %}
+{% set view_icons = {"large": "catalog", "small": "stack", "list": "tree", "compact": "menu"} %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>{{ _("All categories") }}</h1>
+    <p class="lead">{{ _("Items and pieces, including subcategories.") }}</p>
+  </div>
+  <div class="actions">
+    <nav class="view-switch" aria-label="{{ _('Catalog view') }}">
+      {% for v in views %}<a href="/catalog?view={{ v }}" title="{{ view_names[v] }}" aria-label="{{ view_names[v] }}"
+         {% if v == view %}class="on" aria-current="true"{% endif %}>{{ ui.icon(view_icons[v]) }}</a>{% endfor %}
+    </nav>
+    {% if admin %}<a class="btn" href="/settings/categories">{{ ui.icon("edit") }} {{ _("Manage categories") }}</a>{% endif %}
+  </div>
+</header>
+
+{% if view in ("list", "compact") %}
+<div class="table-wrap">
+  <table class="cat-list{% if view == 'compact' %} sections-only{% endif %}">
+    <thead><tr><th>{{ _("Category") }}</th><th class="num">{{ _("Items") }}</th><th class="num">{{ _("In stock") }}</th></tr></thead>
+    <tbody>
+    {% for c, depth in tree if view == "list" or depth == 0 %}{% set st = stats.get(c.id, (0, 0)) %}
+    <tr style="--d: {{ depth }}" class="d{{ depth }} hue-{{ hue(c) }}{% if not st[0] %} dim{% endif %}">
+      <td><a href="/c/{{ c.slug }}">{% if depth == 0 %}{{ ui.cat_av(c, "sm") }}{% endif %}<span>{{ c.name }}</span></a></td>
+      <td class="num">{{ st[0]|num if st[0] else "—" }}</td>
+      <td class="num">{{ _("{n} pcs", n=st[1]|num) if st[0] else "—" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="cat-grid{% if view == 'small' %} small{% endif %}">
+  {% for c, depth in tree if depth == 0 %}{% set st = stats.get(c.id, (0, 0)) %}
+  <div class="cat-card hue-{{ hue(c) }}{% if not st[0] %} dim{% endif %}{% if not st[1] %} none{% endif %}">
+    <a class="cc-head" href="/c/{{ c.slug }}">{{ ui.cat_av(c) }}
+      <span><b>{{ c.name }}</b><small>{{ ngettext("{n} item", "{n} items", st[0], n=st[0]|num) }}</small></span>
+      <span class="cc-qty">{{ _("{n} pcs", n=st[1]|num) }}</span></a>
+    {% if c.children and view == "large" %}
+    <div class="chips">{{ ui.sub_chips(c, "/c/", stats) }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

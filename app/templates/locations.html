@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Storage locations") }}{% endblock %}
+{% block content %}
+{% set view_names = {"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")} %}
+{% set view_icons = {"large": "catalog", "small": "stack", "list": "tree", "compact": "menu"} %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>{{ _("Storage locations") }}</h1>
+    <p class="lead">{{ _("Cabinets, drawers and boxes: what lies where.") }}</p>
+  </div>
+  <div class="actions">
+    {% if roots %}<nav class="view-switch" aria-label="{{ _('View of the storage locations') }}">
+      {% for v in views %}<a href="/locations?view={{ v }}" title="{{ view_names[v] }}" aria-label="{{ view_names[v] }}"
+         {% if v == view %}class="on" aria-current="true"{% endif %}>{{ ui.icon(view_icons[v]) }}</a>{% endfor %}
+    </nav>{% endif %}
+    {% if admin %}<a class="btn" href="/settings/locations">{{ ui.icon("edit") }} {{ _("Manage locations") }}</a>{% endif %}
+  </div>
+</header>
+{% if not roots %}
+<div class="card empty-state"><span class="av lg hue-1">{{ ui.icon("box") }}</span><p>{{ _("No locations yet.") }}</p>
+  {% if admin %}<a class="btn primary" href="/settings/locations/0">{{ ui.icon("plus") }} {{ _("New location") }}</a>{% endif %}</div>
+
+{% elif view in ("list", "compact") %}
+<div class="table-wrap">
+  <table class="cat-list loc-list{% if view == 'compact' %} sections-only{% endif %}">
+    <thead><tr><th>{{ _("Location") }}</th><th class="num">{{ _("Items") }}</th><th class="num">{{ _("In stock") }}</th></tr></thead>
+    <tbody>
+    {% for l, depth in tree if view == "list" or depth == 0 %}{% set st = totals.get(l.id, (0, 0)) %}
+    <tr style="--d: {{ depth }}" class="d{{ depth }}{% if not st[0] %} dim{% endif %}">
+      <td><a href="/locations/{{ l.id }}">{{ ui.loc_ic(l, "box" if depth == 0 else "drawer", "sm") }}<span>{{ l.name }}</span></a></td>
+      <td class="num">{{ st[0]|num if st[0] else "—" }}</td>
+      <td class="num">{{ _("{n} pcs", n=st[1]|num) if st[0] else "—" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% elif view == "small" %}
+<div class="loc-grid small">
+  {% for l in roots %}{% set st = totals.get(l.id, (0, 0)) %}
+  <a class="loc-mini" href="/locations/{{ l.id }}">{{ ui.loc_ic(l, "box", "md") }}
+    <span><b>{{ l.name }}</b><small>{{ ngettext("{n} item", "{n} items", st[0], n=st[0]|num) }} · {{ _("{n} pcs", n=st[1]|num) }}</small></span></a>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="loc-grid">
+  {% for l in roots %}{% set st = totals.get(l.id, (0, 0)) %}
+  <div class="loc-tile">
+    <a class="lt-main" href="/locations/{{ l.id }}">
+      <span class="lt-photo{% if not l.photo %} empty{% endif %}">
+        {% if l.photo %}<img src="/media/{{ l.photo }}" alt="" loading="lazy">{% else %}{{ ui.icon("box") }}{% endif %}
+        {% if st[0] %}<span class="lt-badge">{{ _("{n} pcs", n=st[1]|num) }}</span>{% endif %}
+      </span>
+      <span class="lt-body"><b>{{ l.name }}</b>
+        <small>{{ ngettext("{n} item", "{n} items", st[0], n=st[0]|num) }}{% if l.children %} · {{ _("{n} inside", n=l.children|length) }}{% endif %}</small>
+        {% if l.description %}<small class="lt-desc">{{ l.description }}</small>{% endif %}</span>
+    </a>
+    {% if l.children %}<div class="drawers">{% with nodes=l.children, depth=1 %}{% include "_loc_tree.html" %}{% endwith %}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if no_loc %}
+<div class="mt-section"><a class="btn" href="/locations/none">{{ ui.icon("warning-circle") }} {{ _("Without a location: {n}", n=no_loc) }}</a></div>
+{% endif %}
+{% endblock %}

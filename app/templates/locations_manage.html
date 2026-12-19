@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Manage locations") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    {{ ui.crumbs([(_("Settings"), "/settings"), (_("Storage locations"), "/locations")]) }}
+    <h1>{{ _("Manage locations") }}</h1>
+    <p class="lead">{{ _("Add, rename and move cabinets, drawers and boxes; set their photos.") }}</p>
+    <p class="m0 hint">{{ _("Drag a location by its handle to change the order: up or down among those on the same level, together with what is inside.") }}</p>
+  </div>
+  <div class="actions">
+    {% if tree %}<form method="post" action="/settings/locations/sort-by-name">
+      <button class="btn" data-confirm="{{ _('Put the locations in alphabetical order?') }}" data-confirm-ok="{{ _('Sort by name') }}"
+              data-confirm-detail="{{ _('Each level on its own: the top level, and inside every location the ones in it. Nothing moves to another place; the order you set by dragging is replaced.') }}">{{ ui.icon("filter") }} {{ _("Sort by name") }}</button>
+    </form>{% endif %}
+    <a class="btn accent" href="/settings/locations/0">{{ ui.icon("plus") }} {{ _("New location") }}</a>
+  </div>
+</header>
+{% if tree %}
+<div class="table-wrap">
+<table class="simple locs-table" data-reorder="/settings/locations/reorder"
+       data-saved="{{ _('The order is saved') }}" data-failed="{{ _('The order was not saved') }}">
+  <tr><th>{{ _("Name") }}</th><th class="num">{{ _("Parts") }}</th><th></th></tr>
+  {% for l, depth in tree %}{% set st = counts.get(l.id, (0, 0)) %}
+  <tr id="loc-{{ l.id }}" class="{% if l.id == new_id %}saved{% endif %}" data-id="{{ l.id }}" data-parent="{{ l.parent_id or '' }}" data-depth="{{ depth }}">
+    <td style="padding-left: {{ 0.9 + depth * 1.6 }}rem">
+      <div class="cat-cell"><span class="grip" title="{{ _('Drag to change the order') }}" aria-hidden="true">{{ ui.icon("menu") }}</span>
+      <span class="loc-name">
+        <a href="/settings/locations/{{ l.id }}" tabindex="-1" aria-hidden="true">{% if depth == 0 or l.photo %}{{ ui.loc_ic(l, "box", "sm") }}{% else %}<span class="tree-branch"></span>{% endif %}</a>
+        <span class="ln-text"><a href="/settings/locations/{{ l.id }}">{{ l.name }}</a>{% if l.description %}<small class="sub">{{ l.description }}</small>{% endif %}</span>
+      </span></div></td>
+    <td class="num">{{ ngettext("{n} item", "{n} items", st[0], n=st[0]|num) if st[0] else "—" }}</td>
+    <td class="num nowrap">
+      {% if depth < max_depth %}<a class="btn small ghost" href="/settings/locations/0?parent={{ l.id }}" title="{{ _('Add a location inside') }}">{{ ui.icon("plus") }} {{ _("inside") }}</a>{% endif %}
+      <a class="btn small ghost" href="/settings/locations/{{ l.id }}">{{ ui.icon("edit") }} {{ _("Change") }}</a>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<div class="card empty-state"><span class="av lg hue-1">{{ ui.icon("box") }}</span><p>{{ _("No locations yet.") }}</p>
+  <a class="btn primary" href="/settings/locations/0">{{ ui.icon("plus") }} {{ _("New location") }}</a></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+{# Nested locations inside a card: drawers with counts. Needs: nodes, counts, depth #}
+{% import "_ui.html" as ui %}
+{% for l in nodes %}
+<a class="drawer d{{ depth }}" style="--d: {{ depth }}" href="/locations/{{ l.id }}">{{ ui.icon("drawer") }}{{ l.name }}<span class="num">{{ counts.get(l.id, 0)|num if counts.get(l.id, 0) else "" }}</span></a>
+{% if l.children %}{% with nodes=l.children, depth=depth + 1 %}{% include "_loc_tree.html" %}{% endwith %}{% endif %}
+{% endfor %}

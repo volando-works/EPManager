@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}MCP{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>MCP</h1>
+    <p class="lead">{{ _("An AI assistant that speaks MCP (Claude, ChatGPT and others) can search and fill in the inventory for you, on the computer or on the phone: “got 100 pcs 10k 0805, put them in drawer 3”.") }}</p>
+  </div>
+</header>
+{% macro box(text) %}<div class="copy-box"><pre>{{ text }}</pre><button type="button" class="btn small" data-copy>{{ ui.icon("copy") }} <span>{{ _("Copy the text") }}</span></button></div>{% endmacro %}
+<p class="ways">{{ _("There are two ways to connect an app: with an access key (steps 1 and 2), or by logging in through this site with the admin password (below).") }}</p>
+<div class="card mcp-key" id="key">
+  <h2><span class="step-n">1</span> {{ _("Make an access key") }}</h2>
+  {% if connected is none %}
+  <p class="m0">{{ _("Log in as the admin to make a key.") }} <a href="/login?next=/mcp-setup%23key">{{ _("Log in") }}</a></p>
+  {% elif new_key %}
+  <p class="m0"><b>{{ _("Your key is ready.") }}</b> {{ _("It is shown only now: the steps below already have it, copy what your app needs.") }}</p>
+  {{ box(key_url) }}
+  {% else %}
+  <form method="post" action="/mcp-setup/keys" class="key-form">
+    <input name="name" maxlength="80" placeholder="{{ _('Which app it is for, e.g. Claude on the laptop') }}" aria-label="{{ _('Which app it is for') }}">
+    <button class="btn primary">{{ ui.icon("plus") }} {{ _("Make a key") }}</button>
+  </form>
+  <p class="hint m0">{{ _("One key for each app: then it can be ended alone. No login in a browser is needed.") }}</p>
+  {% endif %}
+</div>
+
+<h2 class="how-title"><span class="step-n">2</span> {{ _("Add it to your app") }}</h2>
+{% if not new_key %}<p class="hint">{{ _("The commands below get your key as soon as you make one above; for now there is <key> in its place.") }}</p>{% endif %}
+<div class="how">
+  {% if internet_key_url %}
+  <details class="card how-item" name="mcp-how"{% if public %} open{% endif %}>
+    <summary><span class="how-ic">{{ ui.icon("sign-in") }}</span><span><b>{{ _("Claude: the app, claude.ai and the phone") }}</b><small>{{ _("a connector, nothing to install") }}</small></span>{{ ui.icon("caret-down", "how-caret") }}</summary>
+    <ol class="steps">
+      <li>{{ _("In Claude: Settings → Connectors → Add custom connector. Name: EPManager, address:") }}{{ box(internet_key_url) }}</li>
+      <li>{{ _("Done: the connector works in the Claude app on the computer, on claude.ai and on the phone.") }}</li>
+    </ol>
+  </details>
+  {% endif %}
+
+  <details class="card how-item" name="mcp-how"{% if not public %} open{% endif %}>
+    <summary><span class="how-ic">{{ ui.icon("code") }}</span><span><b>Claude Code</b><small>{{ _("in the terminal, in an editor or in the Code tab of the Claude app") }}</small></span>{{ ui.icon("caret-down", "how-caret") }}</summary>
+    <ol class="steps">
+      <li>{{ _("Run this once (in the project's folder, or add --scope user for every project):") }}{{ box("claude mcp add --transport http epmanager " ~ key_url) }}</li>
+      <li class="hint">{{ _("If epmanager was added before, remove it first:") }} <code>claude mcp remove epmanager</code></li>
+      <li>{{ _("Done. In the Claude app: MCP servers → Reload servers.") }}</li>
+    </ol>
+  </details>
+
+  {% if not public %}
+  <details class="card how-item" name="mcp-how">
+    <summary><span class="how-ic">{{ ui.icon("chip") }}</span><span><b>Claude Desktop</b><small>{{ _("chats in the Claude app on Windows or Mac") }}</small></span>{{ ui.icon("caret-down", "how-caret") }}</summary>
+    <ol class="steps">
+      <li>{{ _("Once: install Node.js from nodejs.org (the LTS version, “Next” everywhere).") }}</li>
+      <li>{{ _("In Claude: Settings → Developer → Edit Config. A file opens: put this in it (if it already has “mcpServers”, add only the “epmanager” part) and save.") }}
+        {{ box('{\n  "mcpServers": {\n    "epmanager": {\n      "command": "npx",\n      "args": ["-y", "mcp-remote", ' ~ ('"' ~ key_url ~ '"') ~ (', "--allow-http"' if key_url.startswith("http://") else "") ~ ']\n    }\n  }\n}') }}</li>
+      <li>{{ _("Quit Claude completely (also from the tray, by the clock) and open it again.") }}</li>
+    </ol>
+  </details>
+  {% endif %}
+
+  <details class="card how-item" name="mcp-how">
+    <summary><span class="how-ic">{{ ui.icon("link") }}</span><span><b>{{ _("Codex, Cursor and other programs") }}</b><small>{{ _("on a computer in the home network") }}</small></span>{{ ui.icon("caret-down", "how-caret") }}</summary>
+    <ol class="steps">
+      <li>{{ _("Codex: add this to ~/.codex/config.toml") }}{{ box('[mcp_servers.epmanager]\nurl = ' ~ ('"' ~ key_url ~ '"')) }}</li>
+      <li>{{ _("Other programs: an MCP server of the HTTP (Streamable HTTP) type with this address:") }}{{ box(key_url) }}</li>
+    </ol>
+  </details>
+
+  {% if not internet_key_url %}
+  <details class="card how-item" name="mcp-how">
+    <summary><span class="how-ic">{{ ui.icon("sign-in") }}</span><span><b>{{ _("Phone and claude.ai") }}</b><small>{{ _("needs the MCP server on the internet (Tailscale Funnel)") }}</small></span>{{ ui.icon("caret-down", "how-caret") }}</summary>
+    <p>{{ _("Such an app reaches the inventory from its company's servers, so the MCP server must be on the internet. Only it is: the site itself stays in the home network.") }}</p>
+    <ol class="steps">
+      <li>{{ _("On the computer with the site, open the MCP server with Tailscale Funnel and see its address:") }}{{ box("sudo tailscale funnel --bg 8001\ntailscale funnel status") }}</li>
+      <li>{{ _("In Claude: Settings → Connectors → Add custom connector. Name: EPManager, address:") }}<pre>https://&lt;machine&gt;.&lt;tailnet&gt;.ts.net/mcp/{{ new_key or "<key>" }}</pre></li>
+      <li>{{ _("Done: the connector works in the Claude app on the computer, on claude.ai and on the phone.") }}</li>
+    </ol>
+    <p class="hint m0">{{ _("This is only for a site in the home network. A site on a hosting server with its own https address needs no Tailscale: open this page there, and it shows the connector's address.") }}</p>
+  </details>
+  {% endif %}
+</div>
+<div class="card" id="login">
+  <h2>{{ _("Or: log in through the site") }}</h2>
+  <p>{{ _("Many apps (ChatGPT, Codex, Claude Code in a terminal) can log in by themselves, without a key:") }}</p>
+  <ol class="steps">
+    <li>{{ _("Give the app this address (as an MCP server of the HTTP type, or a custom connector):") }}{{ box(internet_url or local_url) }}</li>
+    <li>{{ _("The app opens a page of this site: type the admin password and press Allow.") }}</li>
+  </ol>
+  <p class="hint m0">{{ _("If the login page does not open or the app says it could not sign in, use an access key instead.") }}</p>
+</div>
+
+<div class="card">
+  <h2>{{ _("What the assistant can do") }}</h2>
+  <ul>
+    <li>{{ _("find parts by name, marking or value (4k7, 100n), in a category or a storage location") }}</li>
+    <li>{{ _("add a new part with its category fields, or add pieces to one you already have instead of making a copy") }}</li>
+    <li>{{ _("take pieces, set the count after a recount, change any field") }}</li>
+    <li>{{ _("move parts and create storage locations") }}</li>
+    <li>{{ _("attach a datasheet from a link") }}</li>
+    <li>{{ _("check a board's parts list against the stock and take it for N boards, after you agree") }}</li>
+    <li>{{ _("read the marking from a photo and fill in the card") }}</li>
+  </ul>
+  <p class="hint">{{ _("Through MCP nothing can be deleted: parts, files and locations are deleted only here, on the site. Every change goes to the stock log, as if made here.") }}</p>
+</div>
+
+<div class="card" id="access">
+  <h2>{{ _("Access") }}</h2>
+  <p>{{ _("Every key and every login ends when the admin password is changed.") }}</p>
+  {% if connected is not none %}
+  <p><b>{{ ngettext("{n} connection works now", "{n} connections work now", connected|length) }}</b></p>
+  {% if connected %}
+  <ul class="conn-list">
+    {% for app in connected %}
+    <li>
+      <span class="loc-ic sm">{{ ui.icon("link") }}</span>
+      <span class="conn-main"><b>{{ app.name or _("An app without a name") }}</b>
+        <small>{% if app.key %}{{ _("access key") }}{% elif app.where %}{{ _("Returns to {where}", where=app.where) }}{% endif %} · {{ _("allowed {when}", when=app.since|when_full) }} · {% if app.last %}{{ _("last active {when}", when=app.last|when_full) }}{% else %}{{ _("not used yet") }}{% endif %}</small></span>
+      <form method="post" action="/mcp-setup/disconnect/{{ app.id }}">
+        <button class="btn small danger" data-confirm="{{ _('Disconnect this app?') }}" data-confirm-ok="{{ _('Disconnect') }}" data-confirm-detail="{{ _('To use it again, connect it and allow access.') }}">{{ _("Disconnect") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/mcp-setup/disconnect">
+    <button class="btn danger" data-confirm="{{ _('End every MCP connection?') }}" data-confirm-ok="{{ _('Disconnect all') }}" data-confirm-detail="{{ _('To use MCP again, connect the app and allow access.') }}">{{ _("Disconnect all") }}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

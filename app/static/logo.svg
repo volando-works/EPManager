@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="EPManager">
+<rect width="256" height="256" rx="56" fill="#0c0c0d"/>
+<line x1="78.00" y1="40" x2="78.00" y2="86" stroke="#cfcfca" stroke-width="8" stroke-linecap="round"/>
+<line x1="178.00" y1="40" x2="178.00" y2="86" stroke="#cfcfca" stroke-width="8" stroke-linecap="round"/>
+<polygon points="58.00,84.00 98.00,84.00 128.00,168.00 128.00,200.00" fill="#f2f1ed"/>
+<polygon points="158.00,84.00 198.00,84.00 128.00,200.00 128.00,168.00" fill="#8f8f8a"/>
+<polygon points="158.00,84.00 128.00,168.00 141.50,130.20" fill="#5a5a57"/>
+<circle cx="128" cy="210" r="18.40" fill="#eaa23a" opacity=".18"/>
+<circle cx="128" cy="210" r="8" fill="#eaa23a"/>
+</svg>

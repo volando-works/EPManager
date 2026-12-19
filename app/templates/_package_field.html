@@ -1,0 +1,39 @@
+{# The "Package" field: a thumbnail + a button that opens a window with package pictures (KiCad model renders).
+   A custom value can be typed in too. Needs: a (the field), val, cat. #}
+{% set img = pkg_img(val, cat) %}
+<div class="pkg-field" data-pkg-field>
+  <label>{{ a.name }}
+    <span class="pkg-input">
+      <span class="pkg-thumb" {% if not img %}hidden{% endif %}><img src="{{ img }}" alt=""></span>
+      <input name="attr_{{ a.key }}" value="{{ val }}" autocomplete="off" data-pkg-input placeholder="{{ _('e.g. {value}', value=(a.choice_list or ['SOT-23'])[0]) }}">
+      <button type="button" class="btn small" data-pkg-open>{{ ui.icon("image") }} {{ _("Choose") }}</button>
+    </span>
+  </label>
+  <dialog class="pkg-dialog" aria-label="{{ _('Choose a package') }}">
+    <div class="pkg-head">
+      <h2>{{ _("Package") }}</h2>
+      <input type="search" placeholder="{{ _('Search: SOT-23, DIP-8, 0805…') }}" data-pkg-search autocomplete="off" aria-label="{{ _('Search packages') }}">
+      <button type="button" class="btn ghost small" data-pkg-close aria-label="{{ _('Close') }}">{{ ui.icon("x") }}</button>
+    </div>
+    <div class="pkg-body">
+      {% for title, values in pkg_groups(cat, a.choice_list) %}
+      <section class="pkg-group"><h3>{{ title }}</h3>
+        <div class="pkg-grid">
+        {% for v in values %}{% set im = pkg_img(v, cat) %}{% set n = pkg_note(v, cat) %}
+          <button type="button" class="pkg-tile" data-value="{{ v }}" data-img="{{ im }}">
+            <span class="pkg-pic">{% if im %}<img src="{{ im }}" alt="" loading="lazy">{% else %}{{ ui.icon("chip") }}{% endif %}</span>
+            <b>{{ v }}</b>{% if n %}<small>{{ n }}</small>{% endif %}
+          </button>
+        {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+      <p class="pkg-empty" hidden>{{ _("This package is not in the catalog; type it in below.") }}</p>
+    </div>
+    <div class="pkg-foot">
+      <input placeholder="{{ _('Your own, e.g. SOT-363') }}" data-pkg-custom autocomplete="off" aria-label="{{ _('Your own package') }}">
+      <button type="button" class="btn" data-pkg-use>{{ _("Use") }}</button>
+      <small class="pkg-credit">{{ _("3D models:") }} <a href="https://gitlab.com/kicad/libraries/kicad-packages3D" target="_blank" rel="noopener">{{ _("KiCad library") }}</a>, CC-BY-SA 4.0</small>
+    </div>
+  </dialog>
+</div>

@@ -1,0 +1,356 @@
+"""What Claude can do with the inventory through MCP. The same domain functions as the pages and the API:
+the same checks, the same stock log. Deleting is left to the site on purpose."""
+import json
+import logging
+from dataclasses import dataclass
+from typing import Callable
+
+from sqlalchemy.orm import Session
+
+from ..api.schemas import category_out, part_out
+from ..db import SessionLocal
+from ..domain import ValidationError, bom, files
+from ..domain import categories as C
+from ..domain import locations as L
+from ..domain import parts as P
+from ..domain.duplicates import find_duplicates
+from ..domain.guess import guess_category
+from ..domain.search.query import search_parts
+from ..i18n import _
+from ..models import Part
+
+log = logging.getLogger(__name__)
+
+INSTRUCTIONS = """EPManager is a home inventory of electronic components: parts with a category, typed fields \
+(resistance, package…), a quantity, a storage location, a price and datasheets.
+
+When the user tells you about parts they got, used or found:
+- Search first (search_parts): if the part is already there, change its quantity (adjust_stock) instead of creating \
+a second card. create_part refuses a likely duplicate and shows it; pass allow_duplicate only if the user confirms \
+it is a different part.
+- For a new part pick the most specific category (list_categories, or guess_category from the name) and fill its \
+fields by the keys from get_category. Values may be written as people write them: 4k7, 100n, 2u2, 1/4, 0805.
+- Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks.
+- From a photo of a part, read the marking and fill what you can; say what you could not read.
+- For production (a board, N boards, or "take these parts"): check_parts_list first, show the user what will be
+  taken and what is short, and call take_parts only after they agree. It takes everything or nothing.
+- Tell the user briefly what was changed, with the part's link."""
+
+
+@dataclass
+class Tool:
+    name: str
+    title: str
+    description: str
+    properties: dict
+    required: tuple
+    read_only: bool
+    fn: Callable
+
+    def spec(self) -> dict:
+        return {"name": self.name, "title": self.title, "description": self.description,
+                "inputSchema": {"type": "object", "properties": self.properties, "required": list(self.required)},
+                "annotations": {"title": self.title, "readOnlyHint": self.read_only, "destructiveHint": False,
+                                "openWorldHint": self.name == "add_datasheet"}}
+
+
+TOOLS: dict[str, Tool] = {}
+
+
+def tool(name: str, title: str, description: str, properties: dict | None = None, required=(), read_only=True):
+    def deco(fn):
+        TOOLS[name] = Tool(name, title, description, properties or {}, tuple(required), read_only, fn)
+        return fn
+    return deco
+
+
+class _Site:
+    """part_out() builds links from request.base_url; here it is the site's address."""
+
+    def __init__(self, url: str):
+        self.base_url = url.rstrip("/") + "/"
+
+
+def _part(db: Session, part_id) -> Part:
+    p = P.get_part(db, int(part_id), full=True)
+    if not p:
+        raise ValidationError(_("Part not found"))
+    return p
+
+
+def _brief(p: Part, site: _Site) -> dict:
+    """A part in a few words, for lists."""
+    d = part_out(p, site)
+    keep = ("id", "url", "name", "mpn", "category", "quantity", "location", "location_deleted", "price", "currency",
+            "condition", "manufacturer")
+    out = {k: d[k] for k in keep if d.get(k) not in (None, "")}
+    out["attrs"] = {k: a["display"] for k, a in d["attrs"].items()}
+    return out
+
+
+S = {"type": "string"}
+INT = {"type": "integer"}
+PART_FIELDS = {
+    "category": {**S, "description": "The category's slug (the most specific one, from list_categories), e.g. 'resistors-tht'"},
+    "name": {**S, "description": "Name, e.g. 'Resistor 10 kΩ' or 'NE555P timer'"},
+    "mpn": {**S, "description": "Marking / part number, e.g. 'BC547B'"},
+    "manufacturer": {**S, "description": "Manufacturer (created if new)"},
+    "condition": {**S, "enum": ["new", "used", ""], "description": "new or used; empty: not known"},
+    "country": {**S, "description": "Country of origin"},
+    "description": S,
+    "quantity": {**INT, "minimum": 0, "description": "Pieces in stock"},
+    "price": {"type": ["number", "string"], "description": "Price per piece: 0.05, or a lot price / pieces: '2.5/1000'"},
+    "currency": {**S, "description": "E.g. 'UAH', 'USD', '$', 'грн'; the default one if not given"},
+    "supplier_url": {**S, "description": "Where it was bought"},
+    "location": {"type": ["string", "integer"], "description": "Storage location: path 'Storage / Cabinet' or id"},
+    "notes": S,
+    "kicad_symbol": {**S, "description": "KiCad symbol, e.g. 'Timer:NE555P' (resistors etc. get one automatically)"},
+    "kicad_footprint": {**S, "description": "KiCad footprint, e.g. 'Package_DIP:DIP-8_W7.62mm'"},
+    "attrs": {"type": "object", "additionalProperties": True,
+              "description": "Field values by key from get_category, e.g. {'resistance': '4k7', 'power': '1/4', "
+                             "'package': '0805'}; in update_part an empty value removes the field"},
+}
+
+
+def _data(args: dict) -> dict:
+    return {k: v for k, v in args.items() if k in PART_FIELDS}
+
+
+# ---------- reading ----------
+
+@tool("search_parts", "Search parts",
+      "Search the inventory. query understands values (4k7 = 4.7k = 4700) and typos; similar and nearest-value "
+      "parts are listed separately. Without a query: everything in a category or location.",
+      {"query": S, "category": {**S, "description": "Category slug; includes its subcategories"},
+       "location": {"type": ["string", "integer"], "description": "Location path or id; includes those inside"},
+       "low_stock": {"type": "boolean", "description": "Only parts running low"},
+       "limit": {**INT, "minimum": 1, "maximum": 200, "default": 30}})
+def search(db: Session, site: _Site, args: dict) -> dict:
+    stmt = P.part_query()
+    cat = None
+    if args.get("category"):
+        cat = C.get_category(db, args["category"])
+        if not cat:
+            raise ValidationError(_("Category “{category}” not found", category=args["category"]))
+        stmt = stmt.where(Part.category_id.in_(C.category_descendant_ids(cat)))
+    if args.get("location") not in (None, ""):
+        loc = L.resolve_location(db, args["location"])
+        stmt = stmt.where(Part.location_id.in_(L.location_descendant_ids(loc)))
+    if args.get("low_stock"):
+        stmt = stmt.where(P.low_stock_condition(db))
+    query = str(args.get("query") or "").strip()
+    found = search_parts(db, query, cat) if query else None
+    if found:
+        stmt = stmt.where(Part.id.in_([p.id for p in found["exact"]]))
+    parts = list(db.scalars(stmt.order_by(Part.name)).all())
+    if found:
+        order = {p.id: i for i, p in enumerate(found["exact"])}
+        parts.sort(key=lambda p: order.get(p.id, 0))
+    limit = max(1, min(int(args.get("limit") or 30), 200))
+    out = {"count": len(parts), "items": [_brief(p, site) for p in parts[:limit]]}
+    if found:
+        if found["similar"]:
+            out["similar"] = [_brief(p, site) for p in found["similar"][:10]]
+        if found["nearest"]:
+            out["nearest_values"] = [_brief(p, site) for p, _v, _u in found["nearest"][:10]]
+    return out
+
+
+@tool("get_part", "Get a part", "A part in full: all fields, KiCad names, files and the last stock changes.",
+      {"id": INT}, ["id"])
+def get_part(db: Session, site: _Site, args: dict) -> dict:
+    return part_out(_part(db, args["id"]), site, full=True)
+
+
+@tool("list_categories", "List categories",
+      "All categories in tree order: slug, path, parts inside, and whether it is a leaf (put parts into leaves).")
+def list_categories(db: Session, site: _Site, args: dict) -> list:
+    counts = C.subtree_counts(db)
+    return [{"slug": c.slug, "path": c.path, "parts": counts.get(c.id, 0), "leaf": not c.children}
+            for c, _depth in C.category_tree(db)]
+
+
+@tool("get_category", "Get a category's fields",
+      "The fields of a category (with the inherited ones): key, name, kind, unit and choices. Use the keys in attrs.",
+      {"category": {**S, "description": "Slug, name or id"}}, ["category"])
+def get_category(db: Session, site: _Site, args: dict) -> dict:
+    cat = C.get_category(db, args["category"])
+    if not cat:
+        raise ValidationError(_("Category “{category}” not found", category=args["category"]))
+    return category_out(cat, C.subtree_counts(db).get(cat.id, 0))
+
+
+@tool("guess_category", "Guess a category", "Guess the category from a name or marking: '10k' → resistors, "
+      "'BC547' → bipolar transistors. category is null if it cannot be guessed.", {"text": S}, ["text"])
+def guess(db: Session, site: _Site, args: dict) -> dict:
+    cat = guess_category(db, str(args["text"]))
+    return {"category": cat.slug if cat else None, "path": cat.path if cat else None}
+
+
+@tool("list_locations", "List storage locations", "All storage locations: id, path and how many parts are there.")
+def list_locations(db: Session, site: _Site, args: dict) -> list:
+    counts = L.location_counts(db)
+    return [{"id": loc.id, "path": loc.path, "parts": counts.get(loc.id, 0), "description": loc.description or None}
+            for loc in L.all_locations(db)]
+
+
+# ---------- changing ----------
+
+@tool("create_part", "Create a part",
+      "Add a new part. If a part with the same name or marking (and nothing telling them apart) exists, nothing "
+      "is created and the existing ones are returned: then change their quantity instead, or repeat with "
+      "allow_duplicate=true if the user says it is a different part.",
+      {**PART_FIELDS, "allow_duplicate": {"type": "boolean", "default": False}}, ["category", "name"], read_only=False)
+def create_part(db: Session, site: _Site, args: dict) -> dict:
+    data = _data(args)
+    if not args.get("allow_duplicate"):
+        cat = C.get_category(db, data.get("category"))
+        try:
+            condition = P._condition(str(data.get("condition") or ""))
+        except ValidationError:
+            condition = ""
+        same = find_duplicates(db, name=str(data.get("name") or ""), mpn=str(data.get("mpn") or ""),
+                               condition=condition, category=cat, attrs=data.get("attrs") or {})
+        if same:
+            return {"created": False,
+                    "reason": "Looks like a part that is already there; adjust its quantity, or pass allow_duplicate",
+                    "existing": [_brief(m.part, site) | {"sure": m.sure} for m in same]}
+    p = P.create_part(db, data, note=P.NOTE_CREATED_API)
+    return {"created": True, "part": part_out(_part(db, p.id), site, full=True)}
+
+
+@tool("update_part", "Update a part", "Change only the fields given. A quantity set here goes to the stock log as "
+      "'Edited'; to add or take pieces use adjust_stock.", {"id": INT, **PART_FIELDS}, ["id"], read_only=False)
+def update_part(db: Session, site: _Site, args: dict) -> dict:
+    p = _part(db, args["id"])
+    P.update_part(db, p, _data(args), partial=True)
+    return part_out(_part(db, p.id), site, full=True)
+
+
+@tool("adjust_stock", "Add or take pieces", "Add (+100) or take (-3) pieces, with a note for the stock log "
+      "('for the power supply').", {"id": INT, "delta": INT, "note": S}, ["id", "delta"], read_only=False)
+def adjust_stock(db: Session, site: _Site, args: dict) -> dict:
+    p = P.adjust_quantity(db, _part(db, args["id"]), int(args["delta"]), str(args.get("note") or ""))
+    return _brief(p, site)
+
+
+@tool("set_stock", "Set the count", "After a recount: exactly this many pieces. The difference goes to the stock log.",
+      {"id": INT, "quantity": {**INT, "minimum": 0}, "note": S}, ["id", "quantity"], read_only=False)
+def set_stock(db: Session, site: _Site, args: dict) -> dict:
+    p = _part(db, args["id"])
+    diff = P.set_quantity(db, p, int(args["quantity"]), str(args.get("note") or ""))
+    return {**_brief(p, site), "difference": diff}
+
+
+@tool("move_parts", "Move parts", "Move parts to another storage location (an empty location: none).",
+      {"ids": {"type": "array", "items": INT, "minItems": 1}, "location": {"type": ["string", "integer"]}},
+      ["ids", "location"], read_only=False)
+def move_parts(db: Session, site: _Site, args: dict) -> dict:
+    loc = L.resolve_location(db, args.get("location"))
+    n = P.move_parts(db, [int(i) for i in args["ids"]], loc)
+    return {"moved": n, "location": loc.path if loc else None}
+
+
+@tool("create_location", "Create a storage location", "A new storage location, inside another one if parent is given.",
+      {"name": S, "parent": {"type": ["string", "integer"], "description": "Parent location's path or id"},
+       "description": S}, ["name"], read_only=False)
+def create_location(db: Session, site: _Site, args: dict) -> dict:
+    parent = L.resolve_location(db, args.get("parent"))
+    loc = L.save_location(db, None, str(args["name"]), parent, str(args.get("description") or ""))
+    return {"id": loc.id, "path": loc.path}
+
+
+@tool("add_datasheet", "Attach a datasheet", "Download a file (a direct link to a PDF) and attach it to a part.",
+      {"id": INT, "url": S, "title": S}, ["id", "url"], read_only=False)
+def add_datasheet(db: Session, site: _Site, args: dict) -> dict:
+    p = _part(db, args["id"])
+    url = str(args["url"]).strip()
+    data, name = files.download_url(url)
+    files.save_attachment(db, p, data, name, title=str(args.get("title") or ""), kind="datasheet", source_url=url)
+    return part_out(_part(db, p.id), site, full=True)["attachments"]
+
+
+# ---------- production ----------
+
+LINE = {"type": "object", "properties": {
+    "id": {**INT, "description": "The EPManager part id, if known"},
+    "value": {**S, "description": "From a BOM: the value, e.g. '10k', '100n'"},
+    "footprint": {**S, "description": "From a BOM: the KiCad footprint, e.g. 'Resistor_SMD:R_0805_2012Metric' or just 'R_0805'"},
+    "mpn": {**S, "description": "From a BOM: the marking / part number"},
+    "refs": {**S, "description": "References, e.g. 'R1,R2' (only to show)"},
+    "qty": {**INT, "minimum": 1, "description": "Pieces per board"}}, "required": ["qty"]}
+
+
+@tool("check_parts_list", "Check a parts list against the stock",
+      "For a board's parts list (from a KiCad BOM or said by the user): which stock parts they are, how many "
+      "the boards need, and what is short. Lines without an id are found by mpn, or by value and footprint; "
+      "unclear ones come back with candidates. Changes nothing.",
+      {"lines": {"type": "array", "items": LINE, "minItems": 1}, "boards": {**INT, "minimum": 1, "default": 1}},
+      ["lines"])
+def check_parts_list(db: Session, site: _Site, args: dict) -> dict:
+    boards = max(1, int(args.get("boards") or 1))
+    lines = [bom.Line(refs=bom._expand(str(x.get("refs") or "")), qty=int(x["qty"]), value=str(x.get("value") or ""),
+                      footprint=str(x.get("footprint") or ""), mpn=str(x.get("mpn") or ""),
+                      part_id=int(x["id"]) if x.get("id") not in (None, "") else None,
+                      how="id" if x.get("id") not in (None, "") else "") for x in args["lines"]]
+    for line in lines:
+        if line.part_id is not None and not P.get_part(db, line.part_id):
+            line.part_id, line.how = None, ""
+    bom.match(db, lines)
+    want = bom.needs(lines, boards)
+    short = bom.shortages(db, want)
+    out = []
+    for line in lines:
+        row = {"refs": ",".join(line.refs), "qty_per_board": line.qty, "value": line.value or None}
+        if line.part_id is not None:
+            row |= {"part": _brief(_part(db, line.part_id), site), "found_by": line.how or "id",
+                    "needed": line.qty * boards, "short_by": short.get(line.part_id, 0)}
+        else:
+            row["part"] = None
+            row["candidates"] = [_brief(_part(db, c), site) for c in line.candidates]
+        out.append(row)
+    return {"boards": boards, "lines": out, "to_take": [{"id": k, "quantity": v} for k, v in want.items()],
+            "short": [{"id": k, "short_by": v} for k, v in short.items()], "can_take": bool(want) and not short}
+
+
+@tool("take_parts", "Take parts from stock",
+      "Take several parts at once (e.g. what check_parts_list gave as to_take), with one note for the stock log. "
+      "All or nothing: if one part is short, nothing is taken. Ask the user before calling it.",
+      {"items": {"type": "array", "minItems": 1, "items": {"type": "object", "properties": {
+          "id": INT, "quantity": {**INT, "minimum": 1}}, "required": ["id", "quantity"]}},
+       "note": {**S, "description": "For the stock log, e.g. 'Power supply rev.2 × 5'"}},
+      ["items", "note"], read_only=False)
+def take_parts(db: Session, site: _Site, args: dict) -> dict:
+    want: dict[int, int] = {}
+    for item in args["items"]:
+        want[int(item["id"])] = want.get(int(item["id"]), 0) + int(item["quantity"])
+    n = bom.take(db, want, str(args.get("note") or ""))
+    return {"taken": n, "parts": [_brief(p, site) for p in P.load_parts(db, list(want))]}
+
+
+# ---------- calling ----------
+
+def _text(text: str, error: bool = False) -> dict:
+    return {"content": [{"type": "text", "text": text}], "isError": error}
+
+
+def call(name: str, args: dict, site_url: str) -> dict:
+    """Runs a tool; a mistake in the data comes back as a tool error Claude can read and fix."""
+    t = TOOLS[name]
+    missing = [k for k in t.required if args.get(k) in (None, "") and not (k == "location" and k in args)]
+    if missing:
+        return _text("Missing: " + ", ".join(missing), True)
+    with SessionLocal() as db:
+        try:
+            out = t.fn(db, _Site(site_url), args)
+        except ValidationError as e:
+            db.rollback()
+            return _text(str(e), True)
+        except (TypeError, ValueError, OverflowError) as e:
+            db.rollback()
+            return _text(f"Bad arguments: {e}", True)
+        except Exception:
+            db.rollback()
+            log.exception("MCP tool %s failed", name)
+            return _text("Internal error, see the server log", True)
+    return _text(json.dumps(out, ensure_ascii=False, default=str))

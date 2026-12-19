@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("First start") }}{% endblock %}
+{% block content %}
+<div class="card narrow auth">
+  <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+  <h1>{{ _("Welcome to EPManager") }}</h1>
+  <p class="lead">{{ _("Choose an admin password. It is needed to add and change parts and to allow AI assistants through MCP. Everyone on your network will be able to browse the catalog.") }}</p>
+  <form method="post" action="/setup">
+    <label>{{ _("Password") }} <input type="password" name="password" required minlength="6" autocomplete="new-password"></label>
+    <label>{{ _("Once more") }} <input type="password" name="password2" required minlength="6" autocomplete="new-password"></label>
+    <button class="btn primary block">{{ _("Save and start") }}</button>
+  </form>
+</div>
+{% endblock %}

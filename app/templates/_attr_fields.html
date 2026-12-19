@@ -1,0 +1,30 @@
+{% import "_ui.html" as ui %}
+{# The "Specifications" block of the part form. Reloaded when the category changes (/p/new/fields).
+   Needs: cat (or none), v (form values). #}
+<section class="fs {% if cat %}hue-{{ hue(cat) }}{% endif %}" id="attr-fields">
+  <div class="fs-head"><span class="n">2</span><h2>{{ _("Specifications") }}</h2>
+    {% if cat and cat.fields %}<small>{{ _("short values: 4k7, 100n, 1/4") }}</small>{% endif %}</div>
+  {% if not cat %}
+  <p class="fs-empty">{{ _("Choose a category above, and its fields appear here: resistance, capacitance, package and so on.") }}</p>
+  {% elif not cat.fields %}
+  <p class="fs-empty">{{ _("The category “{name}” has no fields. You can choose a more specific subcategory.", name=cat.name) }}</p>
+  {% else %}
+  <div class="fs-body">
+  {% for a in cat.fields %}
+    {% set val = (v.attrs or {}).get(a.key, '') %}
+    {% if a.key == "package" %}
+      {% include "_package_field.html" %}
+    {% elif a.kind == "bool" %}
+      <label class="check"><input type="checkbox" name="attr_{{ a.key }}" value="1" {% if val and val not in ('0', 'ні', 'no', 'False') %}checked{% endif %}> {{ a.name }}</label>
+    {% else %}
+      <label>{{ a.name }}{% if a.unit %}, {{ unit_label(a.unit) }}{% endif %}
+        <input name="attr_{{ a.key }}" value="{{ val }}" {% if a.kind == "choice" and a.choice_list %}list="ch_{{ a.key }}"{% endif %}
+          {% if a.kind == "number" %}data-unit="{{ a.unit }}" placeholder="{{ _('e.g. {value}', value={'Ω': '4k7', 'F': '100n', 'W': '1/4', '%': '5'}.get(a.unit, '3.3')) }}"{% endif %} autocomplete="off">
+        {% if a.kind == "number" %}<small class="preview" aria-live="polite"></small>{% endif %}
+      </label>
+      {% if a.kind == "choice" and a.choice_list %}<datalist id="ch_{{ a.key }}">{% for c in a.choice_list %}<option value="{{ c }}">{% endfor %}</datalist>{% endif %}
+    {% endif %}
+  {% endfor %}
+  </div>
+  {% endif %}
+</section>

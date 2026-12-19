@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ loc.name if loc else _("New location") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-main">
+    {% if loc %}{{ ui.loc_ic(loc, "box", "lg") }}{% endif %}
+    <div class="ph-text">
+      {{ ui.crumbs([(_("Settings"), "/settings"), (_("Manage locations"), "/settings/locations")]) }}
+      <h1>{% if loc %}{{ loc.path }}{% else %}{{ _("New location") }}{% endif %}</h1>
+    </div>
+  </div>
+  {% if loc %}<div class="actions"><a class="btn" href="/locations/{{ loc.id }}">{{ _("Open the location") }} {{ ui.icon("arrow-right") }}</a></div>{% endif %}
+</header>
+<div class="grid2">
+  <section class="card">
+    <div class="section-head"><h2>{% if loc %}{{ _("Change location") }}{% else %}{{ _("New location") }}{% endif %}</h2></div>
+    {% with edit=loc %}{% include "_loc_form.html" %}{% endwith %}
+  </section>
+  {% if loc %}
+  <section class="card">
+    <div class="section-head"><h2>{{ _("Inside") }}</h2>
+      {% if ancestors|length < max_depth %}<a class="btn small" href="/settings/locations/0?parent={{ loc.id }}">{{ ui.icon("plus") }} {{ _("Add") }}</a>{% endif %}</div>
+    {% if loc.children %}
+    <div class="chips">{% for c in loc.children %}<a class="chip" href="/settings/locations/{{ c.id }}">{{ ui.icon("drawer") }} {{ c.name }}</a>{% endfor %}</div>
+    {% else %}<p class="m0 muted">{{ _("None.") }}</p>{% endif %}
+    <div class="section-head mt-s"><h2>{{ _("Deleting") }}</h2></div>
+    <form method="post" action="/locations/{{ loc.id }}/delete">
+      <button class="btn small ghost danger" data-confirm="{{ _('Delete the location “{name}”?', name=loc.name) }}" data-confirm-detail="{% if inside_parts or inside_locs %}{{ ngettext('{n} item is stored here (with the locations inside). It stays in the catalog without a location, marked “Location deleted”.', '{n} items are stored here (with the locations inside). They stay in the catalog without a location, marked “Location deleted”.', inside_parts) }}{% if inside_locs %} {{ ngettext('{n} location inside is deleted too.', '{n} locations inside are deleted too.', inside_locs) }}{% endif %}{% else %}{{ _('It is empty, so no part will be lost.') }}{% endif %}">{{ ui.icon("trash") }} {{ _("Delete location") }}</button></form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

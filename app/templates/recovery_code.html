@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Recovery code") }}{% endblock %}
+{% block content %}
+<div class="card narrow auth">
+  <span class="confirm-ic">{{ ui.icon("shield") }}</span>
+  <h1>{{ _("Save the recovery code") }}</h1>
+  <p class="lead">{{ _("If you forget the password, this code lets you set a new one: “Forgot password?” on the login page. The code is shown <b>only once</b>.")|safe }}</p>
+  <div class="code-box" data-code>{{ code }}</div>
+  <div class="code-actions">
+    <button type="button" class="btn" data-copy-code>{{ ui.icon("copy") }} <span>{{ _("Copy") }}</span></button>
+    <a class="btn" download="{{ _('EPManager-recovery-code') }}.txt"
+       href="data:text/plain;charset=utf-8,{{ (_('EPManager admin password recovery code: {code}', code=code) ~ '\n')|urlencode }}">{{ ui.icon("download") }} {{ _("Save as a file") }}</a>
+  </div>
+  <p class="hint">{{ _("Keep it apart from the site: in a password manager, in notes on your phone or on paper. Once used, the code stops working and the site issues a new one.") }}</p>
+  <a class="btn primary block" href="{{ next }}">{{ _("Code saved, continue") }}</a>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ cat.name or _("New category") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-main">
+    {% if not is_new %}{{ ui.cat_av(cat, "lg") }}{% endif %}
+    <div class="ph-text">
+      {{ ui.crumbs([(_("Settings"), "/settings"), (_("Categories"), "/settings/categories")]) }}
+      <h1>{% if is_new %}{{ _("New category") }}{% else %}{{ cat.path }}{% endif %}</h1>
+    </div>
+  </div>
+  {% if not is_new %}<div class="actions"><a class="btn" href="/c/{{ cat.slug }}">{{ _("Open in the catalog") }} {{ ui.icon("arrow-right") }}</a></div>{% endif %}
+</header>
+<form method="post" class="form-grid" data-busy="{{ _('Saving…') }}" action="/settings/categories/{{ 0 if is_new else cat.id }}">
+  <section class="fs">
+    <div class="fs-head"><span class="n">1</span><h2>{{ _("Category") }}</h2></div>
+    <div class="fs-body">
+      <label>{{ _("Name") }} <input name="name" value="{{ cat.name }}" required maxlength="100"></label>
+      <label>{{ _("Code for links (Latin letters)") }} <input name="slug" value="{{ cat.slug }}" required pattern="[a-z0-9\-]+" placeholder="{{ _('e.g. resistors') }}"{% if is_new %} data-slug-from="name"{% endif %}></label>
+      <label>{{ _("Inside the category") }}
+        <select name="parent_id"><option value="">{{ _("— top level —") }}</option>
+          {% for c, depth in parents %}<option data-depth="{{ depth }}" style="--d: {{ depth }}" value="{{ c.id }}" {% if cat.parent_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select></label>
+      <label>{{ _("Order") }} <input name="sort" type="number" value="{{ cat.sort }}"></label>
+      <p class="m0 hint wide">{{ _("Order: where the category stands among those on the same level, the smaller first. They go 0, 10, 20…, so there is room to put one in between.") }}</p>
+      {% set chosen = cat.icon if (cat.icon in category_symbols or cat.icon == "letter") else "" %}
+      <fieldset class="wide icon-pick hue-{{ hue(cat.parent if cat.parent_id and cat.parent else cat) }}">
+        <legend>{{ _("Icon") }}</legend>
+        <div class="ip-grid">
+          <label class="ip ip-auto" title="{{ _('Automatic') }}"><input type="radio" name="icon" value=""{% if not chosen %} checked{% endif %}><span>{{ _("Auto") }}</span></label>
+          {% for key, label in category_symbols.items() %}
+          <label class="ip" title="{{ _(label) }}"><input type="radio" name="icon" value="{{ key }}"{% if chosen == key %} checked{% endif %}><span>{{ ui.icon("cat-" ~ key) }}</span></label>
+          {% endfor %}
+          <label class="ip ip-letter" title="{{ _('The first letter of the name') }}"><input type="radio" name="icon" value="letter"{% if chosen == "letter" %} checked{% endif %}><span>{{ initials(cat.name) if cat.name else "A" }}</span></label>
+        </div>
+        <small>{{ _("Auto: a section gets the icon that goes with its code for links (resistors, diodes…), a subcategory the first letter of its name.") }}</small>
+      </fieldset>
+    </div>
+  </section>
+  <section class="fs">
+    <div class="fs-head"><span class="n">2</span><h2>{{ _("Specifications") }}</h2></div>
+    <div class="fs-body">
+      {% if inherited %}
+      <p class="m0 hint wide">{{ _("Inherited from the parent categories (edited there):") }} {% for a in inherited %}<b>{{ a.name }}</b>{% if a.unit %}, {{ unit_label(a.unit) }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      {% endif %}
+      <p class="m0 hint wide">{{ _("<b>Key</b>: short, in Latin letters (for the API), e.g. <code>voltage</code>. <b>Number with unit</b> understands 4k7, 100n, 1/4 and gives a “from–to” filter. <b>Choice from a list</b>: one option per line.")|safe }}</p>
+      <div class="attr-rows" id="attr-rows">
+        {% for a in cat.attributes %}{% set i = loop.index0 %}{% include "_attr_row.html" %}{% endfor %}
+      </div>
+      <template id="attr-tpl">{% with a=none, i="__I__" %}{% include "_attr_row.html" %}{% endwith %}</template>
+      <datalist id="unit-list">{% for u in common_units %}<option value="{{ unit_label(u) }}">{% endfor %}</datalist>
+      <div class="wide"><button type="button" class="btn" id="add-attr">{{ ui.icon("plus") }} {{ _("Add field") }}</button></div>
+    </div>
+  </section>
+  <div class="sticky-bar"><button class="btn primary">{{ _("Save") }}</button>
+    {% if is_new %}<button class="btn" name="then" value="another">{{ ui.icon("plus") }} {{ _("Save and add another") }}</button>{% endif %} <a class="btn ghost" href="/settings/categories">{{ _("Back") }}</a></div>
+</form>
+{% if not is_new %}
+<div class="mt-section grid2">
+  <section class="card">
+    <div class="section-head"><h2>{{ _("Subcategories") }}</h2>{% if cat.ancestors|length < max_depth %}<a class="btn small" href="/settings/categories/0?parent={{ cat.id }}">{{ ui.icon("plus") }} {{ _("Add") }}</a>{% endif %}</div>
+    {% if cat.children %}<div class="chips hue-{{ hue(cat) }}">{% for c in cat.children %}<a class="chip" href="/settings/categories/{{ c.id }}">{{ c.name }}</a>{% endfor %}</div>{% else %}<p class="m0 muted">{{ _("None.") }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="section-head"><h2>{{ _("Deleting") }}</h2></div>
+    <form method="post" action="/settings/categories/{{ cat.id }}/delete">
+      {% if cat.children %}<p class="m0 muted">{{ _("It has subcategories, so the category cannot be deleted.") }}</p>
+      {% elif count %}<p class="m0 muted">{{ ngettext("The category has {n} part, so it cannot be deleted.", "The category has {n} parts, so it cannot be deleted.", count) }}</p>
+      {% else %}<button class="btn danger" data-confirm="{{ _('Delete the category “{name}”?', name=cat.name) }}" data-confirm-detail="{{ _('It is empty, so no part will be lost.') }}">{{ ui.icon("trash") }} {{ _("Delete category") }}</button>{% endif %}
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

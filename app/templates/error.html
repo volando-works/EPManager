@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Error {code}", code=code) }}{% endblock %}
+{% block content %}
+<div class="card narrow auth">
+  <span class="brand-mark">{{ code }}</span>
+  <h1>{{ detail }}</h1>
+  <p class="lead">{{ _("Maybe the link is outdated or the part was deleted.") }}</p>
+  <div class="center-row mt-s actions"><a class="btn primary" href="/">{{ _("To the dashboard") }}</a> <a class="btn" href="/catalog">{{ _("Catalog") }}</a></div>
+</div>
+{% endblock %}

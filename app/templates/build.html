@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Production") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>{{ _("Production") }}</h1>
+    <p class="lead">{{ _("What a board takes, whether the stock has it, and taking it all at once for the number of boards you make.") }}</p>
+  </div>
+</header>
+
+{% if rows is none %}
+<section class="card">
+  <h2>{{ _("From KiCad") }}</h2>
+  <form method="post" action="/build" enctype="multipart/form-data" class="stack" data-busy="{{ _('Reading…') }}">
+    <div class="drop" data-drop>
+      <label class="drop-zone">
+        <input type="file" name="files" accept=".kicad_sch,.csv,.txt" multiple data-kind="bom">
+        <span class="drop-ic bom">{{ ui.icon("circuitry") }}</span>
+        <span class="drop-text"><b data-drop-title>{{ _("Schematic (.kicad_sch) or BOM (.csv)") }}</b>
+          <small data-drop-hint>{{ _("Drag here or click · several .kicad_sch files of one schematic at once, up to {mb} MB", mb=max_upload_mb) }}</small></span>
+      </label>
+      <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen files') }}">{{ ui.icon("x") }}</button>
+    </div>
+    <p class="m0 hint">{{ _("The schematic is the best: parts placed from the EPManager library are found exactly, and DNP parts and parts not in the BOM are left out. For a hierarchical schematic choose all its .kicad_sch files. A BOM from KiCad (Tools → Generate Bill of Materials) works too: its parts are found by the marking, or by the value and the footprint.") }}</p>
+    <div class="actions"><button class="btn primary">{{ ui.icon("upload") }} {{ _("Read the list") }}</button></div>
+  </form>
+</section>
+<section class="card">
+  <h2>{{ _("By hand") }}</h2>
+  <p>{{ _("Without KiCad: choose the parts and how many of each one board takes.") }}</p>
+  <a class="btn" href="/build?manual=1">{{ ui.icon("plus") }} {{ _("Make a list") }}</a>
+</section>
+
+{% else %}
+<datalist id="all-parts">
+  {% for p in all_parts %}<option value="{{ p.id }} · {{ p.name }}">{{ p.category.name }} · {{ _("{n} pcs", n=p.quantity) }}{% if p.location %} · {{ p.location.path }}{% endif %}</option>{% endfor %}
+</datalist>
+<form method="post" action="/build/check" class="stack">
+  <input type="hidden" name="n" value="{{ rows|length }}">
+  <input type="hidden" name="source" value="{{ source }}">
+  <section class="card">
+    {% if source and source != "manual" %}<p class="m0 hint">{{ _("From: {files}", files=source) }}</p>{% endif %}
+    <div class="build-head">
+      <label>{{ _("Boards") }} <input type="number" name="boards" min="1" value="{{ boards }}" inputmode="numeric" required></label>
+      <label class="wide">{{ _("Comment for the stock log") }} <input name="note" value="{{ note }}" maxlength="300" placeholder="{{ _('e.g. Power supply rev.2') }}"></label>
+    </div>
+  </section>
+
+  {% if rows %}
+  <div class="table-wrap">
+  <table class="parts build">
+    <thead><tr>
+      <th>{{ _("References") }}</th><th>{{ _("In the schematic") }}</th><th>{{ _("Part from the stock") }}</th>
+      <th class="num">{{ _("Quantity") }}</th><th class="num">{{ _("Needed") }}</th><th class="num">{{ _("In stock") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for r in rows %}{% set i = loop.index0 %}{% set ln = r.line %}
+    <tr class="{% if not r.part %}skip{% elif r.short %}empty{% endif %}">
+      <td class="sub refs">{{ ln.refs|join(", ") or "—" }}
+        <input type="hidden" name="l{{ i }}_refs" value="{{ ln.refs|join(',') }}">
+        <input type="hidden" name="l{{ i }}_value" value="{{ ln.value }}"><input type="hidden" name="l{{ i }}_footprint" value="{{ ln.footprint }}">
+        <input type="hidden" name="l{{ i }}_mpn" value="{{ ln.mpn }}"><input type="hidden" name="l{{ i }}_epm" value="{{ ln.epm }}">
+        <input type="hidden" name="l{{ i }}_how" value="{{ ln.how }}"></td>
+      <td class="sub">{% if ln.value or ln.footprint or ln.mpn %}<b>{{ ln.value }}</b>{% if ln.mpn and ln.mpn != ln.value %} · {{ ln.mpn }}{% endif %}
+        {% if ln.footprint %}<div>{{ ln.footprint.split(":")[-1] }}</div>{% endif %}{% else %}{{ _("added by hand") }}{% endif %}</td>
+      <td class="name">
+        {% if not r.part and r.cands %}
+        <select name="l{{ i }}_pick" aria-label="{{ _('Part from the stock') }}">
+          <option value="">{{ _("— not from the stock —") }}</option>
+          {% for c in r.cands %}<option value="{{ c.id }}">{{ c.name }} · {{ _("{n} pcs", n=c.quantity) }}</option>{% endfor %}
+        </select>
+        <div class="sub">{{ _("Several parts fit: choose one") }}</div>
+        {% else %}
+        <input name="l{{ i }}_part" list="all-parts" value="{% if r.part %}{{ r.part.id }} · {{ r.part.name }}{% endif %}"
+               placeholder="{{ _('— not from the stock —') }}" aria-label="{{ _('Part from the stock') }}">
+        <div class="sub">{% if r.part %}<a href="/p/{{ r.part.id }}">{{ _("open") }}</a>{% if r.part.location or r.part.former_location %} · {{ ui.place(r.part, link=false) }}{% endif %}
+          {% if ln.how == "epmanager" or ln.how == "library" %} · {{ _("from the EPManager library") }}{% elif ln.how == "mpn" %} · {{ _("found by the marking") }}{% elif ln.how == "value" %} · {{ _("found by the value and footprint") }}{% endif %}
+          {% elif ln.value or ln.mpn %}{{ _("not found: choose a part, or leave empty if it is not from the stock") }}{% endif %}</div>
+        {% endif %}
+      </td>
+      <td class="num"><input class="qty-in" type="number" name="l{{ i }}_qty" min="0" value="{{ ln.qty }}" inputmode="numeric" aria-label="{{ _('Quantity') }}"></td>
+      <td class="num">{% if r.part %}{{ r.need|num }}{% else %}—{% endif %}</td>
+      <td class="num">{% if r.part %}{{ r.part.quantity|num }}{% if r.short %}<div class="minus">{{ _("short by {n}", n=r.short|num) }}</div>{% endif %}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <section class="card">
+    <h2>{{ _("Add parts") }}</h2>
+    <div class="stack">
+    <div class="stack" data-add-rows>
+    {% for j in new_rows %}
+    <div class="build-add">
+      <input name="new{{ j }}_part" list="all-parts" placeholder="{{ _('Start typing a name or a value') }}" aria-label="{{ _('Part from the stock') }}">
+      <input class="qty-in" type="number" name="new{{ j }}_qty" min="1" placeholder="{{ _('Quantity') }}" inputmode="numeric" aria-label="{{ _('Quantity') }}">
+      <button type="button" class="row-del" data-row-del aria-label="{{ _('Remove the row') }}" title="{{ _('Remove the row') }}">{{ ui.icon("x") }}</button>
+    </div>
+    {% endfor %}
+    </div>
+    <template data-add-row-tpl>
+    <div class="build-add">
+      <input name="new__I___part" list="all-parts" placeholder="{{ _('Start typing a name or a value') }}" aria-label="{{ _('Part from the stock') }}">
+      <input class="qty-in" type="number" name="new__I___qty" min="1" placeholder="{{ _('Quantity') }}" inputmode="numeric" aria-label="{{ _('Quantity') }}">
+      <button type="button" class="row-del" data-row-del aria-label="{{ _('Remove the row') }}" title="{{ _('Remove the row') }}">{{ ui.icon("x") }}</button>
+    </div>
+    </template>
+    <div><button type="button" class="btn ghost" data-add-row>{{ ui.icon("plus") }} {{ _("Add a row") }}</button></div>
+    </div>
+  </section>
+
+  <section class="card">
+    {% if want %}
+    <p class="m0"><b>{{ ngettext("{n} part to take", "{n} parts to take", want|length) }}</b>{% if skipped %} · {{ ngettext("{n} line not from the stock", "{n} lines not from the stock", skipped) }}{% endif %}</p>
+    {% if short %}<p class="minus m0">{{ _("Short by {n} pcs: make fewer boards, or change the list", n=short.values()|sum|num) }}</p>{% endif %}
+    {% else %}<p class="m0 muted">{{ _("No part from the stock yet.") }}</p>{% endif %}
+    <div class="actions">
+      <button class="btn">{{ _("Recalculate") }}</button>
+      {% if want and not short %}
+      <button class="btn primary" formaction="/build/take" data-confirm="{{ _('Take these parts from stock?') }}" data-confirm-ok="{{ _('Take from stock') }}"
+              data-confirm-detail="{{ _('Every part goes to the stock log with the comment above. Nothing is taken if a part is short.') }}">{{ ui.icon("minus") }} {{ _("Take from stock") }}</button>
+      {% endif %}
+      {% if want and short %}
+      <button class="btn" name="partial" value="1" formaction="/build/take" data-confirm="{{ _('Take what is in stock?') }}" data-confirm-ok="{{ _('Take what is in stock') }}"
+              data-confirm-detail="{{ _('Of each part as many as needed, but no more than there is; what is missing stays missing. Every part goes to the stock log with the comment above.') }}">{{ ui.icon("minus") }} {{ _("Take what is in stock") }}</button>
+      {% endif %}
+      <a class="btn ghost" href="/build">{{ _("Start over") }}</a>
+    </div>
+  </section>
+</form>
+{% endif %}
+{% endblock %}

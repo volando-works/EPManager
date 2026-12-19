@@ -1,0 +1,42 @@
+{# Shared interface pieces. Import: {% import "_ui.html" as ui %} #}
+
+{% macro cat_av(cat, cls="") -%}
+{% set sym = cat_symbol(cat) %}<span class="av hue-{{ hue(cat) }} {{ cls }}{% if sym %} sym{% endif %}" aria-hidden="true">{% if sym %}<svg class="ic"><use href="/static/icons.svg?v=4#{{ sym }}"/></svg>{% else %}{{ initials(cat.name) }}{% endif %}</span>
+{%- endmacro %}
+
+{# a part without a photo shows the badge of its own category: "M" in MOSFET, the resistor symbol right in Resistors #}
+{% macro part_av(p, cls="") -%}
+{% if p.photo %}<span class="av hue-{{ hue(p.category) }} {{ cls }}"><img src="/media/{{ thumb(p.photo) }}" alt="" loading="lazy"></span>
+{% else %}{{ cat_av(p.category, cls) }}{% endif %}
+{%- endmacro %}
+
+{# a storage location: its photo if it has one, otherwise the icon #}
+{% macro loc_ic(l, name="box", cls="") -%}
+<span class="loc-ic {{ cls }}{% if l.photo %} has-photo{% endif %}">{% if l.photo %}<img src="/media/{{ thumb(l.photo) }}" alt="" loading="lazy">{% else %}{{ icon(name) }}{% endif %}</span>
+{%- endmacro %}
+
+{# Phosphor icons (regular) from the local sprite static/icons.svg; the list is in tools/build_icons.py #}
+{% macro icon(name, cls="") -%}
+<svg class="ic {{ cls }}" aria-hidden="true"><use href="/static/icons.svg?v=4#{{ name }}"/></svg>
+{%- endmacro %}
+
+{% macro crumbs(items) -%}
+<nav class="crumbs" aria-label="{{ _('Path') }}">
+  {%- for label, href in items %}{% if not loop.first %}<span class="sep">/</span>{% endif %}<a href="{{ href }}">{{ label }}</a>{% endfor -%}
+</nav>
+{%- endmacro %}
+
+{# All subcategories (any depth) as chips. stats: {id: (items, pieces)} or none #}
+{% macro sub_chips(node, prefix, stats=none) -%}
+{%- for ch in node.children %}{% set cs = stats.get(ch.id, (0, 0)) if stats else none %}
+<a class="chip {% if stats and not cs[0] %}zero{% endif %}" href="{{ prefix }}{{ ch.slug }}">{{ ch.name }}{% if cs and cs[0] %} <b>{{ cs[0]|num }}</b>{% endif %}</a>
+{{- sub_chips(ch, prefix, stats) }}
+{%- endfor %}
+{%- endmacro %}
+
+{# Where a part is: its location, "Location deleted" (with the old path on hover) or `empty` #}
+{% macro place(p, link=true, empty="—") -%}
+{%- if p.location -%}{% if link %}<a href="/locations/{{ p.location.id }}">{{ p.location.path }}</a>{% else %}{{ p.location.path }}{% endif %}
+{%- elif p.former_location -%}<span class="loc-gone">{{ _("Location deleted") }}</span>
+{%- else -%}{{ empty }}{%- endif -%}
+{%- endmacro %}

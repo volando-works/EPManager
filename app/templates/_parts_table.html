@@ -1,0 +1,64 @@
+{# The parts table. Needs: parts; optional: columns (fields), show_cat, empty_text #}
+{% import "_ui.html" as ui %}
+{% if parts %}
+{% set places = locations or all_locations or [] %}
+{% set can_move = admin and places and parts|length > 1 %}
+<div class="bulk" {% if can_move %}data-bulk{% endif %}>
+{% if can_move %}<div class="bulk-start"><button type="button" class="btn small ghost" data-bulk-on>{{ ui.icon("place") }} {{ _("Move several") }}</button></div>{% endif %}
+<div class="table-wrap">
+<table class="parts">
+  <thead><tr>
+    <th class="ph"></th>
+    <th>{{ _("Name") }}</th>
+    {% if show_cat %}<th>{{ _("Category") }}</th>{% endif %}
+    {% for a in columns or [] %}<th>{{ a.name }}</th>{% endfor %}
+    <th>{{ _("Location") }}</th>
+    <th class="num">{{ _("Quantity") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for p in parts %}
+  <tr class="{% if p.quantity == 0 %}empty{% elif p.low_stock %}low{% endif %}">
+    <td class="ph">{{ ui.part_av(p) }}{% if can_move %}<input type="checkbox" class="pick" value="{{ p.id }}" aria-label="{{ _('Choose “{name}”', name=p.name) }}">{% endif %}</td>
+    <td class="name"><a href="/p/{{ p.id }}">{{ p.name }}</a>{% if p.condition == "used" %} <span class="used-tag">{{ _("used") }}</span>{% endif %}
+      {% if p.mpn and p.mpn != p.name %}<div class="sub">{{ p.mpn }}{% if p.manufacturer %} · {{ p.manufacturer.name }}{% endif %}</div>
+      {% elif p.manufacturer %}<div class="sub">{{ p.manufacturer.name }}</div>{% endif %}
+      {% if summary(p, 4) %}<div class="sub {% if columns %}msum{% endif %}">{{ summary(p, 4) }}</div>{% endif %}
+    </td>
+    {% if show_cat %}<td class="catcell hue-{{ hue(p.category) }}"><a href="/c/{{ p.category.slug }}">{{ p.category.name }}</a></td>{% endif %}
+    {% for a in columns or [] %}<td data-label="{{ a.name }}">{{ display_attr(a, (p.attrs or {}).get(a.key)) }}</td>{% endfor %}
+    <td class="loc sub">{{ ui.place(p) }}</td>
+    <td class="num qty">
+      {% if admin %}
+      <div class="stepper" data-part="{{ p.id }}">
+        <button type="button" data-delta="-1" aria-label="{{ _('Minus one') }}">−</button>
+        <span class="q">{{ p.quantity|num }}</span>
+        <button type="button" data-delta="1" aria-label="{{ _('Plus one') }}">+</button>
+      </div>
+      {% else %}<span class="q">{{ p.quantity|num }}</span> <small>{{ _("pcs") }}</small>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if can_move %}
+<form method="post" action="/parts/move" class="bulk-bar" hidden>
+  <input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+  <b>{{ _("Chosen:") }} <span data-bulk-count>0</span></b>
+  <button type="button" class="btn small ghost" data-bulk-all>{{ _("All") }}</button>
+  <button type="button" class="btn small ghost" data-bulk-off>{{ _("Cancel") }}</button>
+  <select name="location" required aria-label="{{ _('Where to move') }}">
+    <option value="" selected disabled>{{ _("— where to —") }}</option>
+    {% for l in places %}<option value="{{ l.id }}">{{ l.path }}</option>{% endfor %}
+    <option value="none">{{ _("no location") }}</option>
+  </select>
+  <button class="btn primary small" disabled data-bulk-go>{{ _("Move") }}</button>
+</form>
+{% endif %}
+</div>
+{% else %}
+<div class="card empty-state">
+  <span class="av lg hue-1">{{ ui.icon("box") }}</span>
+  <p>{{ empty_text or _("Nothing found.") }}</p>
+</div>
+{% endif %}

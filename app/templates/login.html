@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Log in") }}{% endblock %}
+{% block content %}
+<div class="card narrow auth">
+  <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+  <h1>{{ _("Admin login") }}</h1>
+  <p class="lead">{{ _("You can browse the catalog without logging in.") }}</p>
+  <form method="post" action="/login" data-busy="{{ _('Logging in…') }}">
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>{{ _("Password") }} <input type="password" name="password" required autofocus autocomplete="current-password"></label>
+    <button class="btn primary block">{{ _("Log in") }}</button>
+  </form>
+  <p class="auth-foot"><a href="/forgot">{{ _("Forgot password?") }}</a></p>
+</div>
+{% endblock %}

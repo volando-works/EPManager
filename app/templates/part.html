@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+{% set h = hue(p.category) %}
+<header class="page-head hue-{{ h }}">
+  <div class="ph-text">
+    {% set trail = [(_("Catalog"), "/catalog")] %}{% for c in p.category.ancestors + [p.category] %}{% set _x = trail.append((c.name, "/c/" ~ c.slug)) %}{% endfor %}
+    {{ ui.crumbs(trail) }}
+    <h1>{{ p.name }}{% if p.condition == "used" %}<span class="count-badge used-badge">{{ _("used") }}</span>{% endif %}</h1>
+  </div>
+  {% if admin %}
+  <div class="actions">
+    <a class="btn" href="/p/{{ p.id }}/edit">{{ ui.icon("edit") }} {{ _("Edit") }}</a>
+    <a class="btn" href="/p/new?copy={{ p.id }}" title="{{ _('Create a similar part, e.g. another value') }}">{{ ui.icon("copy") }} {{ _("Copy") }}</a>
+    <form method="post" action="/p/{{ p.id }}/delete" class="inline">
+      <button class="btn ghost danger" data-confirm="{{ _('Delete “{name}”?', name=p.name) }}" data-confirm-detail="{{ _('The part, its photo, files and history will be gone for good.') }}" title="{{ _('Delete') }}">{{ ui.icon("trash") }}</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+
+<div class="part-layout hue-{{ h }}">
+  <div class="part-top{% if not admin %} view-only{% endif %}">
+    {% set root = p.category.ancestors[0] if p.category.ancestors else p.category %}
+    <section class="card flush info-card">
+      <div class="card-head"><h2>{{ ui.icon("info") }} {{ _("General information") }}</h2></div>
+      <div class="card-body">
+        <dl class="info-list">
+          {# a visitor has no buttons to change the quantity, so it needs no card of its own #}
+          {% if not admin %}<div class="info-qty {% if p.quantity == 0 %}empty{% elif p.low_stock %}low{% endif %}"><dt>{{ _("In stock") }}</dt><dd><b>{{ p.quantity|num }}</b> {{ _("pcs") }}{% if p.low_stock and p.quantity %}<small>{{ _("running low") }}</small>{% endif %}</dd></div>{% endif %}
+          <div><dt>{{ _("Category") }}</dt><dd><a class="chip on" href="/c/{{ p.category.slug }}">{{ p.category.name }}</a></dd></div>
+          {% if p.mpn and p.mpn != p.name %}<div><dt>{{ _("Marking") }}</dt><dd class="mono">{{ p.mpn }}</dd></div>{% endif %}
+          {% if p.manufacturer %}<div><dt>{{ _("Manufacturer") }}</dt><dd>{{ p.manufacturer.name }}</dd></div>{% endif %}
+          {% if p.condition_label %}<div><dt>{{ _("Condition") }}</dt><dd>{{ p.condition_label }}</dd></div>{% endif %}
+          {% if p.country %}<div><dt>{{ _("Country") }}</dt><dd>{{ p.country }}</dd></div>{% endif %}
+          <div><dt>{{ _("Location") }}</dt><dd>{% if p.location %}<a class="ic-link" href="/locations/{{ p.location.id }}">{{ ui.icon("place") }}<span>{{ p.location.path }}</span></a>{% elif p.former_location %}{{ ui.place(p) }}{% else %}<span class="muted">{{ _("not set") }}</span>{% endif %}</dd></div>
+          {% if p.price is not none %}<div><dt>{{ _("Price") }}</dt><dd>{{ _("{price} {currency} / pc", price=p.price|money, currency=p.currency) }}
+            {% if price_here is not none %}<small class="muted price-more">≈ {{ _("{price} {currency} / pc", price=price_here|money(exact=False), currency=default_currency) }}</small>{% endif %}
+            {% if p.quantity %}<small class="muted price-more">{{ _("total {price} {currency}", price=(p.price * p.quantity)|money(exact=False), currency=p.currency) }}{% if price_here is not none %} ≈ {{ (price_here * p.quantity)|money(exact=False) }} {{ default_currency }}{% endif %}</small>{% endif %}</dd></div>{% endif %}
+          {% set ks = kicad_symbol(p) %}{% set kf = kicad_footprint(p) %}
+          {% if ks or kf %}<div><dt>KiCad</dt><dd class="mono kicad-names">{% for x in (ks, kf) if x %}<span>{{ x.split(":")[0] }}:<wbr>{% for bit in x.split(":")[1].split("_") %}{% if not loop.first %}_<wbr>{% endif %}{{ bit }}{% endfor %}</span>{% endfor %}</dd></div>{% endif %}
+          {% if p.supplier_url %}<div><dt>{{ _("Where to buy") }}</dt><dd>{% if p.supplier_url.lower().startswith(("http://", "https://")) %}<a class="ic-link" href="{{ p.supplier_url }}" target="_blank" rel="noopener"><span>{{ p.supplier_url|replace("https://", "")|replace("http://", "")|replace("www.", "")|truncate(30) }}</span>{{ ui.icon("arrow-up-right") }}</a>{% else %}{{ p.supplier_url|truncate(30) }}{% endif %}</dd></div>{% endif %}
+        </dl>
+      </div>
+    </section>
+    <div class="card flush photo-card">
+      {% if p.photo %}
+      <a class="photo-view" href="/media/{{ p.photo }}" target="_blank" title="{{ _('Open the full photo') }}"><img src="/media/{{ p.photo }}" alt="{{ p.name }}"></a>
+      {% else %}
+      <div class="photo-empty">{% set sym = cat_symbol(p.category) %}<span class="drop-letter{% if sym %} sym{% endif %}" aria-hidden="true">{% if sym %}{{ ui.icon(sym) }}{% else %}{{ initials(p.category.name) }}{% endif %}</span><small>{{ _("No photo yet") }}</small></div>
+      {% endif %}
+    </div>
+
+    {% if admin %}
+    <div class="card qtybox {% if p.quantity == 0 %}empty{% elif p.low_stock %}low{% endif %}">
+      <div>
+        <span class="eyebrow">{{ _("In stock") }}</span>
+        <div class="qty-top"><span class="big"><span class="q" id="qty">{{ p.quantity|num }}</span> <small>{{ _("pcs") }}</small></span>
+          <span class="warn">{{ _("running low") }}</span></div>
+      </div>
+      <div class="qbtns stepper" data-part="{{ p.id }}" data-big>
+        <button type="button" data-delta="-10">−10</button>
+        <button type="button" data-delta="-1">−1</button>
+        <button type="button" data-delta="1">+1</button>
+        <button type="button" data-delta="10">+10</button>
+      </div>
+      <form method="post" action="/p/{{ p.id }}/adjust" class="adjust">
+        <input name="delta" type="number" step="1" inputmode="numeric" placeholder="{{ _('How many, pcs') }}" required aria-label="{{ _('How many, pcs') }}">
+        <input name="note" maxlength="300" list="notes" autocomplete="off" placeholder="{{ _('What for (optional)') }}" aria-label="{{ _('What for (optional)') }}">
+        <datalist id="notes">{% for n in notes %}<option value="{{ n }}">{% endfor %}</datalist>
+        <div class="adjust-go">
+          <button class="btn" name="mode" value="add">{{ _("Add") }}</button>
+          <button class="btn" name="mode" value="take">{{ _("Take") }}</button>
+          <button class="btn" name="mode" value="set" title="{{ _('You counted them: set exactly this many') }}">{{ _("Exactly") }}</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+    {% set specs = [] %}{% for a in p.category.fields if (p.attrs or {}).get(a.key) not in (none, "") %}{% set _x = specs.append(a) %}{% endfor %}
+    <section class="card flush">
+      <div class="card-head"><h2>{{ ui.icon("tag") }} {{ _("Specifications") }}</h2></div>
+      <div class="card-body">
+        {% if specs %}
+        <table class="spec">
+          {% for a in specs %}
+          <tr><th>{{ a.name }}</th><td>{% if a.key == "package" and pkg_img(p.attrs[a.key], p.category) %}<img class="spec-pkg" src="{{ pkg_img(p.attrs[a.key], p.category) }}" alt="">{% endif %}{{ display_attr(a, p.attrs[a.key]) }}</td></tr>
+          {% endfor %}
+        </table>
+        {% elif not p.description and not p.notes %}<p class="m0 muted">{{ _("No specifications yet.") }}</p>{% endif %}
+        {% if p.description %}<p class="desc">{{ p.description }}</p>{% endif %}
+        {% if p.notes %}<div class="notes"><b>{{ _("Notes:") }}</b> {{ p.notes }}</div>{% endif %}
+      </div>
+    </section>
+
+    <section class="card flush" id="files">
+      <div class="card-head"><h2>{{ ui.icon("file") }} {{ _("Datasheets and files") }}</h2>
+        {% if p.attachments|length > 1 %}<small class="muted">{{ ngettext("{n} file", "{n} files", p.attachments|length) }}</small>{% endif %}</div>
+      <div class="card-body">
+        {% if p.attachments %}
+        <ul class="file-list">
+          {% for a in p.attachments %}{% set ext = a.path.rsplit(".", 1)[-1]|upper %}
+          <li>
+            {# the whole row opens the file; "source" is a separate link on the right #}
+            <a class="file-open" href="/media/{{ a.path }}" target="_blank" title="{{ _('Open {name}', name=a.title or a.original_name) }}">
+              {% set img = ext in ("PNG", "JPG", "JPEG", "WEBP", "GIF") %}<span class="ft{% if ext != "PDF" %} any{% endif %}">{{ ui.icon("pdf" if ext == "PDF" else "image" if img else "file") }}</span>
+              <span class="fn"><b>{{ a.title or a.original_name }}</b><small>{{ ext }} · {{ _("{n} KB", n=(a.size / 1024)|num(digits=0)) }}</small></span>
+              <span class="file-go">{{ ui.icon("arrow-up-right") }}</span>
+            </a>
+            {% if a.source_url %}<a class="file-src" href="{{ a.source_url }}" target="_blank" rel="noopener" title="{{ a.source_url }}">{{ _("source") }}</a>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="m0 muted">{{ _("No files yet.") }}</p>{% endif %}
+      </div>
+    </section>
+
+    {% if p.movements %}
+    <section class="card flush">
+      <div class="card-head"><h2>{{ ui.icon("history") }} {{ _("History") }}</h2></div>
+      <ol class="timeline">
+        {% for m in p.movements[:15] %}
+        <li class="{% if m.delta > 0 %}up{% else %}down{% endif %}"><div class="row">
+          <span class="t-main"><b>{% if m.kind == "production" %}<span class="kind-badge">{{ ui.icon("circuitry") }} {{ _("Production") }}</span> {{ m.note }}{% else %}{{ note_label(m.note) if m.note else (_("Received") if m.delta > 0 else _("Taken")) }}{% endif %}</b><small>{{ _("now {n} pcs", n=m.quantity_after|num) }}</small></span>
+          <span class="t-side"><b class="delta">{{ _("{n} pcs", n=m.delta|num(sign=true)) }}</b><small>{{ m.created_at|when }}</small></span>
+        </div></li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

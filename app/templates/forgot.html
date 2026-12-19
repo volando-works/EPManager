@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Password recovery") }}{% endblock %}
+{% block content %}
+<div class="card narrow auth">
+  <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+  <h1>{{ _("Forgot password?") }}</h1>
+  {% if has_code %}
+  <p class="lead">{{ _("Enter the recovery code the site showed when the password was set, and choose a new password.") }}</p>
+  <form method="post" action="/forgot" data-busy="{{ _('Checking…') }}">
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <label>{{ _("Recovery code") }} <input name="code" value="{{ code or '' }}" required autofocus autocomplete="off" autocapitalize="characters"
+      spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="code-input"></label>
+    <label>{{ _("New password") }} <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
+    <label>{{ _("Once more") }} <input type="password" name="new2" required minlength="6" autocomplete="new-password"></label>
+    <button class="btn primary block">{{ _("Set the new password") }}</button>
+  </form>
+  {% else %}
+  <p class="lead">{{ _("No recovery code has been created for this site, so the password can only be reset on the computer that runs the site.") }}</p>
+  {% endif %}
+  <details class="auth-help"{% if not has_code %} open{% endif %}>
+    <summary>{{ _("No code? Reset the password with a command") }}</summary>
+    <p>{{ _("On the computer that runs the site (an Orange Pi, another server or your own computer), open a terminal in the project folder (connect over SSH if needed) and run:") }}</p>
+    <p class="hint">{{ _("if the site runs in Docker") }}</p>
+    <pre>docker compose exec web python -m app.reset_password</pre>
+    <p class="hint">{{ _("without Docker") }}</p>
+    <pre>.venv/bin/python -m app.reset_password</pre>
+    <p class="hint">{{ _("The command asks for a new password and shows a new recovery code.") }}</p>
+  </details>
+  <p class="auth-foot"><a class="ic-link" href="/login">{{ ui.icon("arrow-left") }}<span>{{ _("Back to login") }}</span></a></p>
+</div>
+{% endblock %}

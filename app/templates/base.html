@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+{% import "_ui.html" as ui %}
+{% set path = request.url.path %}
+{% set here = path ~ ("?" ~ request.url.query if request.url.query else "") %}
+{# after login: back here (with filters); from the login and recovery pages: to the home page #}
+{% set login_next = "/" if path in ("/login", "/forgot", "/setup", "/recovery-code") else here %}
+<html lang="{{ lang() }}" data-theme="workshop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1012">
+<script>/* the theme before the first paint, so nothing flashes; "Workshop" by default (the old "dark"/"light" too) */
+try {
+  const t = { dark: "workshop" }[localStorage.getItem("ecm-ui-theme")] || localStorage.getItem("ecm-ui-theme");
+  if ({{ THEMES|map(attribute=0)|list|tojson }}.includes(t)) document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
+{% set i18n_js = js_catalog() %}{% if i18n_js %}<script>window.ECM_I18N = {{ i18n_js|tojson }};</script>{% endif %}
+<title>{% block title %}{{ _("Dashboard") }}{% endblock %} · EPManager</title>
+<link rel="stylesheet" href="/static/style.css?v=118">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=3">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/favicon-64.png?v=3">
+</head>
+<body>
+{% macro nav(href, icon, label, active) -%}
+<a class="nav-item{% if active %} on{% endif %}" href="{{ href }}"{% if active %} aria-current="page"{% endif %}>{{ ui.icon(icon) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+<div class="shell">
+<aside class="side" id="side" aria-label="{{ _('Menu') }}">
+  <a class="brand" href="/" aria-label="{{ _('EPManager: to the dashboard') }}">
+    <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+    <span class="brand-text"><b>EPManager</b><small>{{ _("Electronic parts manager") }}</small></span>
+  </a>
+  <nav class="nav">
+    {{ nav("/", "house", _("Home"), path == "/") }}
+    {{ nav("/catalog", "catalog", _("Catalog"), path == "/catalog" or path.startswith("/c/") or path.startswith("/p/") or path == "/search") }}
+    {{ nav("/locations", "place", _("Storage locations"), path.startswith("/locations")) }}
+    {{ nav("/movements", "history", _("Stock log"), path == "/movements") }}
+    {% if admin %}{{ nav("/build", "chip", _("Production"), path.startswith("/build")) }}{% endif %}
+    {% if admin %}{{ nav("/settings", "gear", _("Settings"), path.startswith("/settings")) }}{% endif %}
+  </nav>
+  <div class="side-foot">
+    <details class="theme-pick">
+      <summary class="side-link theme-pick-label">{{ ui.icon("sun") }}<span class="theme-pick-text"><small>{{ _("Theme") }}</small><b data-theme-name>{{ _("Workshop") }}</b></span>{{ ui.icon("caret-down", "theme-caret") }}</summary>
+      <div class="swatches" role="radiogroup" aria-label="{{ _('Color theme') }}">
+        {%- for key, name, bg, primary, second in THEMES %}
+        <button type="button" class="swatch" role="radio" aria-checked="false" data-theme-set="{{ key }}" data-name="{{ _(name) }}"
+          title="{{ _(name) }}" aria-label="{{ _(name) }}" style="--sw-bg: {{ bg }}; --sw-fg: {{ primary }}; --sw-2: {{ second }}"></button>
+        {%- endfor %}
+      </div>
+    </details>
+    <details class="theme-pick lang-pick">
+      <summary class="side-link theme-pick-label">{{ ui.icon("language") }}<span class="theme-pick-text"><small>{{ _("Language") }}</small><b>{{ LANGUAGES[lang()] }}</b></span>{{ ui.icon("caret-down", "theme-caret") }}</summary>
+      <div class="lang-list">
+        {%- for code, name in LANGUAGES.items() %}
+        <a class="lang-opt{% if code == lang() %} on{% endif %}" href="/language/{{ code }}?next={{ here|urlencode }}" hreflang="{{ code }}" lang="{{ code }}"{% if code == lang() %} aria-current="true"{% endif %}>{{ name }}</a>
+        {%- endfor %}
+      </div>
+    </details>
+    <a class="side-link" href="/export/parts.csv">{{ ui.icon("download") }}<span>{{ _("Export data") }}</span></a>
+    <a class="side-link{% if path == "/mcp-setup" %} on{% endif %}" href="/mcp-setup">{{ ui.icon("circuitry") }}<span>MCP</span></a>
+  </div>
+</aside>
+<div class="side-scrim" data-side-close hidden></div>
+<div class="main-col">
+<header class="top"><div class="top-inner">
+  <button type="button" class="icon-btn side-btn" aria-label="{{ _('Menu') }}" aria-controls="side" aria-expanded="false">{{ ui.icon("menu") }}</button>
+  <a class="brand mini" href="/" aria-label="{{ _('EPManager: to the dashboard') }}"><img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40"></a>
+  <form class="search" action="/search" method="get" role="search">
+    {{ ui.icon("search", "search-ic") }}
+    <input type="search" name="q" value="{{ q }}" placeholder="{{ _('Search components, values, markings…') }}" autocomplete="off" aria-label="{{ _('Search') }}" aria-keyshortcuts="Control+K Meta+K">
+  </form>
+  <div class="top-user">
+    {% if admin %}
+    <span class="who" title="{{ _('You are logged in as admin') }}">{{ ui.icon("shield") }}<span>{{ _("Admin") }}</span></span>
+    <form method="post" action="/logout"><button class="btn ghost small" title="{{ _('Back to view-only mode') }}">{{ ui.icon("sign-out") }}<span>{{ _("Log out") }}</span></button></form>
+    {% else %}
+    <a class="btn login-btn" href="/login?next={{ login_next|urlencode }}">{{ ui.icon("sign-in") }}<span>{{ _("Log in") }}</span></a>
+    {% endif %}
+  </div>
+</div></header>
+<main>
+  {% block content %}{% endblock %}
+</main>
+</div>
+</div>
+{% if flashes %}
+<div class="toasts" role="status" aria-live="polite">
+  {% for kind, msg in flashes %}<div class="toast {{ kind }}" data-toast>{{ ui.icon("warning-circle" if kind == "err" else "check-circle") }}<span>{{ msg }}</span><button type="button" class="close" aria-label="{{ _('Close') }}">{{ ui.icon("x") }}</button></div>{% endfor %}
+</div>
+{% endif %}
+<script src="/static/app.js?v=41"></script>
+</body>
+</html>

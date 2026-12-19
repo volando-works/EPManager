@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{% if part %}{{ _("Editing") }}{% else %}{{ _("New component") }}{% endif %}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    {% if part %}<div class="crumbs">{{ _("Editing") }}</div>{% endif %}
+    <h1>{% if part %}{{ part.name }}{% else %}{{ _("New component") }}{% endif %}</h1>
+    {% if not part %}<p class="lead">{% if auto_guess %}{{ _("Start with the name: the category is picked by itself, and its fields appear below.") }}{% else %}{{ _("Choose a category: the specification fields depend on it.") }}{% endif %}</p>{% endif %}
+  </div>
+</header>
+{% if error %}<div class="form-error">{{ error }}</div>{% endif %}
+{% set more_open = v.price or v.supplier_url or v.description or v.notes %}
+<form method="post" enctype="multipart/form-data" data-busy="{{ _('Saving…') }}" class="form-grid" action="{% if part %}/p/{{ part.id }}/edit{% else %}/p/new{% endif %}">
+  <section class="fs">
+    <div class="fs-head"><span class="n">1</span><h2>{{ _("General information") }}</h2></div>
+    <div class="fs-body fs-grid12">
+      <label class="c8">{{ _("Name") }} * <input name="name" maxlength="200" value="{{ v.name or '' }}" required placeholder="{{ _('e.g. Resistor 10 kΩ 0.25 W') }}" {% if (cat or auto_guess) and not part %}autofocus{% endif %}></label>
+      <label class="c4">{{ _("Category") }} *
+        <select name="category" required data-category-fields="/p/new/fields" {% if auto_guess %}data-auto-guess="/api/guess-category"{% elif not cat %}autofocus{% endif %}>
+          <option value="" disabled {% if not cat %}selected{% endif %}>{{ _("— choose a category —") }}</option>
+          {% for c, depth in cats %}<option data-depth="{{ depth }}" style="--d: {{ depth }}" value="{{ c.slug }}" {% if cat and c.id == cat.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        {% if auto_guess %}<small class="guess-hint" hidden>{{ ui.icon("check") }} {{ _("picked from the name, you can change it") }}</small>{% endif %}
+      </label>
+      {% if not part %}<div class="dups" data-duplicates="/p/new/duplicates" aria-live="polite" hidden></div>{% endif %}
+      <label class="c4">{{ _("Quantity, pcs") }} <input name="quantity" type="number" min="0" value="{{ v.quantity }}" inputmode="numeric"></label>
+      {% if part %}<input type="hidden" name="quantity_orig" value="{{ part.quantity }}">{% endif %}
+      <label class="c4">{{ _("Marking / part number") }} <input name="mpn" value="{{ v.mpn or '' }}" placeholder="{{ _('e.g. BC547B') }}"></label>
+      <label class="c4">{{ _("Manufacturer") }} <input name="manufacturer" value="{{ v.manufacturer or '' }}" list="mans" placeholder="{{ _('e.g. TZT, Texas Instruments') }}"></label>
+      <datalist id="mans">{% for m in manufacturers %}<option value="{{ m }}">{% endfor %}</datalist>
+      <fieldset class="seg-field c6">
+        <legend>{{ _("Condition") }}</legend>
+        <div class="seg">
+          <label><input type="radio" name="condition" value="new" {% if v.condition == "new" %}checked{% endif %}><span>{{ _("New") }}</span></label>
+          <label><input type="radio" name="condition" value="used" {% if v.condition == "used" %}checked{% endif %}><span>{{ _("Used") }}</span></label>
+          {% if part %}<label><input type="radio" name="condition" value="" {% if not v.condition %}checked{% endif %}><span>{{ _("Not specified") }}</span></label>{% endif %}
+        </div>
+      </fieldset>
+      <label class="c6">{{ _("Country of origin") }} <input name="country" value="{{ v.country or '' }}" list="countries" maxlength="64" placeholder="{{ _('e.g. China, Japan') }}"></label>
+      <datalist id="countries">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
+    </div>
+  </section>
+
+  {% include "_attr_fields.html" %}
+
+  <section class="fs">
+    <div class="fs-head"><span class="n">3</span><h2>{{ _("Where it is stored") }}</h2></div>
+    <div class="fs-body">
+      <label class="wide">{{ _("Storage location") }}
+        <select name="location"><option value="">{{ _("— not set —") }}</option>
+          {% for l in locations %}<option value="{{ l.id }}" {% if v.location|string == l.id|string %}selected{% endif %}>{{ l.path }}</option>{% endfor %}
+        </select>
+        <small><a class="ic-link" href="/locations" target="_blank"><span>{{ _("Manage locations") }}</span>{{ ui.icon("arrow-up-right") }}</a></small>
+      </label>
+    </div>
+  </section>
+
+  <section class="fs" id="media">
+    <div class="fs-head"><span class="n">4</span><h2>{{ _("Photo and files") }}</h2>
+      {% if part and part.attachments %}<small>{{ _("new files are added to the existing ones") }}</small>{% endif %}</div>
+    {% if part and part.attachments %}
+    <div class="media-current">
+      {% for a in part.attachments %}{% set ext = a.path.rsplit(".", 1)[-1]|upper %}
+      <div class="media-item">
+        <span class="ft{% if ext != "PDF" %} any{% endif %}">{{ ui.icon("pdf" if ext == "PDF" else "image" if ext in ("PNG", "JPG", "JPEG", "WEBP", "GIF") else "file") }}</span>
+        <span class="media-name"><a href="/media/{{ a.path }}" target="_blank">{{ a.title or a.original_name }}</a><small>{{ _("{n} KB", n=(a.size / 1024)|num(digits=0)) }}</small></span>
+        <label class="check media-del"><input type="checkbox" name="delete_file" value="{{ a.id }}"> {{ _("delete") }}</label>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="fs-body">
+      <div class="drop-pair wide">
+      <div class="drop" data-drop{% if part and part.photo %} data-current="/media/{{ thumb(part.photo) }}"{% endif %}>
+        {% if part and part.photo %}<input type="hidden" name="remove_photo" value="" data-drop-remove>{% endif %}
+        <label class="drop-zone">
+          <input type="file" name="photo" accept="image/*" data-kind="image">
+          <span class="drop-ic photo">{{ ui.icon("camera") }}</span>
+          <span class="drop-text"><b data-drop-title>{% if part and part.photo %}{{ _("Replace photo") }}{% else %}{{ _("Add photo") }}{% endif %}</b>
+            <small data-drop-hint>{{ _("Drag here or click · JPG, PNG") }}</small></span>
+        </label>
+        <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen photo') }}">{{ ui.icon("x") }}</button>
+      </div>
+      <div class="drop" data-drop>
+        <label class="drop-zone">
+          <input type="file" name="datasheet" accept=".pdf,application/pdf,image/*" data-kind="doc">
+          <span class="drop-ic doc">{{ ui.icon("pdf") }}</span>
+          <span class="drop-text"><b data-drop-title>{% if part and part.attachments %}{{ _("Add another datasheet") }}{% else %}{{ _("Add datasheet") }}{% endif %}</b>
+            <small data-drop-hint>{{ _("Drag here or click · PDF up to {mb} MB", mb=max_upload_mb) }}</small></span>
+        </label>
+        <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen file') }}">{{ ui.icon("x") }}</button>
+      </div>
+      <div class="drop" data-drop>
+        <label class="drop-zone">
+          <input type="file" name="attachment" multiple data-kind="any">
+          <span class="drop-ic any">{{ ui.icon("file") }}</span>
+          <span class="drop-text"><b data-drop-title>{{ _("Attach files") }}</b>
+            <small data-drop-hint>{{ _("Archive, schematic, firmware: any files, several at once") }}</small></span>
+        </label>
+        <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen files') }}">{{ ui.icon("x") }}</button>
+      </div>
+      </div>
+      <label class="wide">{{ _("Or a link to the datasheet") }}
+        <span class="input-ic">{{ ui.icon("link") }}<input type="url" name="datasheet_url" value="{{ v.datasheet_url or '' }}" placeholder="https://…/datasheet.pdf"></span></label>
+    </div>
+  </section>
+
+  <details class="fs" {% if more_open %}open{% endif %}>
+    <summary class="fs-head"><span class="n">+</span><h2>{{ _("More") }}</h2><small>{{ _("price, where to buy, description, notes") }}</small></summary>
+    <div class="fs-body">
+      <label>{{ _("Price per piece") }} <input name="price" value="{{ v.price }}" inputmode="decimal" placeholder="{{ _('e.g. {value}', value='0.00005') }}" autocomplete="off" data-price>
+        <small data-price-hint data-default="{{ _('For a lot: its price / pieces, e.g. 2.5/1000') }}">{{ _("For a lot: its price / pieces, e.g. 2.5/1000") }}</small></label>
+      <label>{{ _("Currency") }} <input name="currency" value="{{ v.currency }}" list="curr"></label>
+      <datalist id="curr">{% for c in currencies %}<option value="{{ c }}">{% endfor %}</datalist>
+      <label class="wide">{{ _("Where to buy (link)") }} <input name="supplier_url" type="url" value="{{ v.supplier_url or '' }}"></label>
+      <label class="wide">{{ _("Description") }} <textarea name="description" rows="2">{{ v.description or '' }}</textarea></label>
+      <label class="wide">{{ _("Notes") }} <textarea name="notes" rows="2">{{ v.notes or '' }}</textarea></label>
+    </div>
+  </details>
+
+  <details class="fs" {% if v.kicad_symbol or v.kicad_footprint %}open{% endif %}>
+    <summary class="fs-head"><span class="n">+</span><h2>KiCad</h2><small>{{ _("symbol and footprint for schematics") }}</small></summary>
+    <div class="fs-body">
+      {% set auto_s = kicad_auto_symbol(part) if part else "" %}{% set auto_f = kicad_auto_footprint(part) if part else "" %}
+      <label class="wide">{{ _("KiCad symbol") }} <input name="kicad_symbol" value="{{ v.kicad_symbol or '' }}" maxlength="200" placeholder="{{ auto_s or _('e.g. {value}', value='Timer:NE555P') }}" autocomplete="off" spellcheck="false" list="kicad-symbols">
+        <small>{% if auto_s %}{{ _("Empty: {value} is used.", value=auto_s) }}{% else %}{{ _("Simple parts (resistors, capacitors, diodes) get it automatically. For ICs and transistors, enter the name from the KiCad symbol chooser.") }}{% endif %}</small></label>
+      <label class="wide">{{ _("KiCad footprint") }} <input name="kicad_footprint" value="{{ v.kicad_footprint or '' }}" maxlength="200" placeholder="{{ auto_f or _('e.g. {value}', value='Package_DIP:DIP-8_W7.62mm') }}" autocomplete="off" spellcheck="false" list="kicad-footprints">
+        <small>{% if auto_f %}{{ _("Empty: {value} is used.", value=auto_f) }}{% else %}{{ _("For common packages it is picked from the “Package” field.") }}{% endif %}</small></label>
+      <datalist id="kicad-footprints">{% for name, n in kicad_footprints %}<option value="{{ name }}" label="{% if n %}{{ ngettext('in {n} part', 'in {n} parts', n) }}{% else %}{{ _('picked by itself for a package') }}{% endif %}">{% endfor %}</datalist>
+      <datalist id="kicad-symbols">{% for name, n in kicad_symbols %}<option value="{{ name }}" label="{% if n %}{{ ngettext('in {n} part', 'in {n} parts', n) }}{% else %}{{ _('picked by itself for a category') }}{% endif %}">{% endfor %}</datalist>
+    </div>
+  </details>
+
+  <div class="sticky-bar">
+    <button class="btn primary">{{ _("Save") }}</button>
+    {% if not part %}<button class="btn" name="then" value="copy" title="{{ _('Save and start the next similar part right away') }}">{{ ui.icon("copy") }} {{ _("Save and add a similar one") }}</button>{% endif %}
+    <a class="btn ghost" href="{% if part %}/p/{{ part.id }}{% elif cat %}/c/{{ cat.slug }}{% else %}/{% endif %}">{{ _("Cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

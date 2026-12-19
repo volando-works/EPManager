@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block content %}
+<header class="page-head"><div class="ph-text">
+  <h1>{{ _("Workshop overview") }}</h1>
+  <p class="lead">{{ _("The component catalog and the latest activity.") }}</p>
+</div>
+{% if admin %}<div class="actions"><a class="btn accent" href="/p/new">{{ ui.icon("plus") }} {{ _("Add component") }}</a></div>{% endif %}
+</header>
+
+{% if totals %}
+<div class="kpis">
+  <div class="kpi hue-1">
+    <span class="kpi-ic">{{ ui.icon("chip") }}</span>
+    <span class="kpi-body"><small>{{ _("Items") }}</small><b>{{ totals.parts|num }}</b></span>
+  </div>
+  <div class="kpi hue-0">
+    <span class="kpi-ic">{{ ui.icon("box") }}</span>
+    <span class="kpi-body"><small>{{ _("In stock") }}</small><b>{{ totals.pcs|num }}<i>{{ _("pcs") }}</i></b></span>
+  </div>
+  <div class="kpi hue-2">
+    <span class="kpi-ic">{{ ui.icon("coins") }}</span>
+    <span class="kpi-body"><small>{{ _("Value") }}</small>
+      <b>{% for cur, val, converted in totals["values"] %}{% if converted %}<span title="{{ _('Other currencies are converted at the rates from the settings') }}">≈</span> {% endif %}{{ val|num(digits=0) if val >= 100 else val|money(exact=False) }}<i>{{ cur }}</i>{% if not loop.last %} · {% endif %}{% else %}—{% endfor %}</b></span>
+  </div>
+  <a class="kpi low {% if totals.low %}alert hue-0{% else %}hue-1{% endif %}" href="/restock" title="{{ _('Parts with few pieces left') }}">
+    <span class="kpi-ic">{{ ui.icon("alert") }}</span>
+    <span class="kpi-body"><small>{{ _("Running low") }}</small><b>{{ "%02d"|format(totals.low) }}<i>{% if totals.low %}{{ ngettext("item", "items", totals.low) }}{% else %}{{ _("all good") }}{% endif %}</i></b></span>
+    <span class="kpi-more"><span>{{ _("View") }}</span> {{ ui.icon("arrow-right") }}</span>
+  </a>
+</div>
+{% endif %}
+
+{% if not cats %}
+<div class="card center empty-start">
+  <p>{{ _("Nothing here yet. Start with the first part.") }}</p>
+  {% if admin %}<a class="btn primary" href="/p/new">{{ ui.icon("plus") }} {{ _("Create a part") }}</a>{% else %}<a class="btn" href="/catalog">{{ _("Browse categories") }}</a>{% endif %}
+</div>
+{% else %}
+<div class="dash-grid">
+  <section>
+    <div class="card flush">
+      <div class="card-head"><h2>{{ ui.icon("catalog") }} {{ _("Categories") }}</h2><a class="more" href="/catalog">{{ _("All categories") }} {{ ui.icon("arrow-right") }}</a></div>
+      <div class="cat-table">
+        {% for c in cats %}{% set st = stats.get(c.id, (0, 0)) %}
+        <a class="cat-row" href="/c/{{ c.slug }}">
+          <span class="cat-name">{{ ui.cat_av(c) }}
+            <span><b>{{ c.name }}</b><small>{% for ch in c.children if stats.get(ch.id, (0, 0))[1] %}{{ ch.name|lower }}{% if not loop.last %} · {% endif %}{% endfor %}</small></span></span>
+          <span class="num items">{{ st[0]|num }}</span>
+          <span class="num"><span class="pill">{{ _("{n} pcs", n=st[1]|num) }}</span></span>
+          <span class="go">{{ ui.icon("arrow-right") }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if places %}
+    <div class="card flush places-card">
+      <div class="card-head"><h2>{{ ui.icon("place") }} {{ _("Storage locations") }}</h2><a class="more" href="/locations">{{ _("All locations") }} {{ ui.icon("arrow-right") }}</a></div>
+      <div class="place-row">
+      {% for l in places[:6] %}{% set ps = place_stats.get(l.id, (0, 0)) %}
+      <a class="place" href="/locations/{{ l.id }}">
+        {{ ui.loc_ic(l, "place") }}
+        <span><b>{{ l.name }}</b><small>{{ ngettext("{n} item", "{n} items", ps[0], n=ps[0]|num) }} · {{ _("{n} pcs", n=ps[1]|num) }}{% if l.children %} · {{ _("{n} inside", n=l.children|length) }}{% endif %}</small></span>
+      </a>
+      {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section>
+    <div class="card flush">
+      <div class="card-head"><h2>{{ ui.icon("history") }} {{ _("Latest changes") }}</h2><a class="more" href="/movements">{{ _("View all") }} {{ ui.icon("arrow-right") }}</a></div>
+      {% if movements %}
+      <ol class="timeline">
+        {% for m in movements %}{% set p = m.part %}
+        <li class="{% if m.delta > 0 %}up{% else %}down{% endif %}">
+          <a href="/p/{{ p.id }}">
+            <span class="t-main"><b>{{ p.name }}</b>
+              {% if summary(p) %}<small>{{ summary(p) }}</small>{% endif %}
+              {% if p.location or p.former_location %}<small>{{ ui.place(p, link=false) }}</small>{% endif %}</span>
+            <span class="t-side"><b class="delta">{{ _("{n} pcs", n=m.delta|num(sign=true)) }}</b><small>{{ m.created_at|when }}</small></span>
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="muted pad">{{ _("No changes yet.") }}</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% import "_ui.html" as ui %}
+<form method="post" action="/locations/save" class="compact" enctype="multipart/form-data">
+  {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+  <label>{{ _("Name") }} <input name="name" required maxlength="100" value="{{ edit.name if edit else '' }}" placeholder="{{ _('Cabinet, Drawer 2, TZT box') }}"></label>
+  <label>{{ _("Inside") }}
+    <select name="parent_id"><option value="">{{ _("— top level —") }}</option>
+      {% for l in all_locations if not edit or l.id != edit.id %}<option value="{{ l.id }}" {% if (edit and edit.parent_id == l.id) or (not edit and parent_default == l.id) %}selected{% endif %}>{{ l.path }}</option>{% endfor %}
+    </select></label>
+  <label class="wide">{{ _("Description") }} <input name="description" value="{{ edit.description if edit else '' }}" placeholder="{{ _('optional') }}"></label>
+  <div class="wide loc-photo-field">
+    <div class="drop" data-drop{% if edit and edit.photo %} data-current="/media/{{ thumb(edit.photo) }}"{% endif %}>
+      {% if edit and edit.photo %}<input type="hidden" name="photo_remove" value="" data-drop-remove>{% endif %}
+      <label class="drop-zone">
+        <input type="file" name="photo" accept="image/*" data-kind="image">
+        <span class="drop-ic photo">{{ ui.icon("camera") }}</span>
+        <span class="drop-text"><b data-drop-title>{% if edit and edit.photo %}{{ _("Replace photo") }}{% else %}{{ _("Add photo") }}{% endif %}</b>
+          <small data-drop-hint>{{ _("Drag here or click · JPG, PNG") }}</small></span>
+      </label>
+      <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen photo') }}">{{ ui.icon("x") }}</button>
+    </div>
+  </div>
+  <div class="actions wide"><button class="btn primary">{% if edit %}{{ _("Save") }}{% else %}{{ _("Add location") }}{% endif %}</button>
+    {% if not edit %}<button class="btn" name="then" value="another">{{ ui.icon("plus") }} {{ _("Save and add another") }}</button>{% endif %}
+    <a class="btn ghost" href="/settings/locations">{{ _("Back") }}</a></div>
+</form>

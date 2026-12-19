@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Settings") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>{{ _("Settings") }}</h1>
+    <p class="lead">{{ _("Reference data, backups, password and MCP access.") }}</p>
+  </div>
+</header>
+{# three columns of about the same height; on a narrower screen the tall pair (prices, password) goes below, side by side #}
+<div class="set-wrap"><div class="set-cols">
+<div class="set-col">
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("tag") }} {{ _("Reference data") }}</h2></div>
+    <div class="card-body stack">
+      <a class="link-row" href="/settings/categories"><span class="pi">{{ ui.icon("tree") }}</span><span><b>{{ _("Categories and fields") }}</b><small>{{ _("tree, fields, units") }}</small></span>{{ ui.icon("arrow-right") }}</a>
+      <a class="link-row" href="/settings/locations"><span class="pi">{{ ui.icon("place") }}</span><span><b>{{ _("Storage locations") }}</b><small>{{ _("cabinets, drawers, boxes") }}</small></span>{{ ui.icon("arrow-right") }}</a>
+      <a class="link-row" href="/export/parts.csv"><span class="pi">{{ ui.icon("download") }}</span><span><b>{{ _("Export to CSV") }}</b><small>{{ _("all parts in one table") }}</small></span>{{ ui.icon("arrow-right") }}</a>
+    </div>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("sliders") }} {{ _("New part") }}</h2></div>
+    <form method="post" action="/settings/auto-category" class="card-body compact">
+      <label class="check wide"><input type="checkbox" name="on" value="1" {% if auto_category %}checked{% endif %}> {{ _("Guess the category") }}</label>
+      <p class="m0 hint wide">{{ _("While you type the name or marking, the category is picked by itself: “10kom” → resistors, “100n” → capacitors, “BC547” → wherever such parts already are. You can always change it by hand.") }}</p>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+    </form>
+  </section>
+  <section class="card flush" id="kicad">
+    <div class="card-head"><h2>{{ ui.icon("chip") }} KiCad</h2></div>
+    <div class="card-body stack">
+      <p class="m0 hint">{{ _("Your parts in the KiCad symbol chooser, with whether they are in stock and where. KiCad 8 or newer.") }}</p>
+      <a class="link-row" href="/api/kicad/epmanager.kicad_httplib"><span class="pi">{{ ui.icon("download") }}</span><span><b>{{ _("Download the library file") }}</b><small>epmanager.kicad_httplib</small></span>{{ ui.icon("arrow-right") }}</a>
+      <p class="m0 hint">{{ _("Put the file in a permanent folder. In KiCad: Preferences → Manage Symbol Libraries → add the file to the global libraries. Then press A in the schematic editor.") }}</p>
+    </div>
+  </section>
+</div>
+<div class="set-col">
+  <section class="card flush" id="language">
+    <div class="card-head"><h2>{{ ui.icon("language") }} {{ _("Language") }}</h2></div>
+    <form method="post" action="/settings/language" class="card-body compact">
+      <label>{{ _("Language of the site") }}
+        <select name="language">{% for code, name in languages.items() %}<option value="{{ code }}"{% if code == site_language %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+      <p class="m0 hint wide">{{ _("For everyone who has not chosen a language. Each visitor can still switch it for themselves at the bottom of the side menu.") }}</p>
+    </form>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("alert") }} {{ _("What counts as “running low”") }}</h2></div>
+    <form method="post" action="/settings/low-stock" class="card-body compact">
+      <label>{{ _("Pieces left, or fewer") }} <input type="number" name="limit" min="0" value="{{ low_limit }}" inputmode="numeric"></label>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+      <p class="m0 hint wide">{{ _("One rule for all parts. Such parts are shown on the dashboard under “Running low”.") }}</p>
+    </form>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("house") }} {{ _("Dashboard") }}</h2></div>
+    <form method="post" action="/settings/home-summary" class="card-body compact">
+      <label class="check wide"><input type="checkbox" name="show" value="1" {% if home_summary %}checked{% endif %}> {{ _("Show the summary") }}</label>
+      <p class="m0 hint wide">{{ _("The panel at the top of the dashboard: items, pieces in stock, value and parts running low. Hidden, the list of parts running low is still at /restock.") }}</p>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+    </form>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("catalog") }} {{ _("Views") }}</h2></div>
+    <form method="post" action="/settings/catalog-view" class="card-body compact">
+      <label>{{ _("View of the categories") }}
+        <select name="view">{% for v in catalog_views %}<option value="{{ v }}"{% if v == catalog_view %} selected{% endif %}>{{ {"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")}[v] }}</option>{% endfor %}</select></label>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+      {% if my_catalog_view in catalog_views and my_catalog_view != catalog_view %}<p class="m0 hint wide view-mine">{{ _("In this browser now: {view} (chosen on the page). Saving sets it here too.", view={"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")}[my_catalog_view]) }}</p>{% endif %}
+      <p class="m0 hint wide">{{ _("For everyone who has not chosen a view. Each visitor can still switch it on the Catalog page; the browser remembers it.") }}</p>
+    </form>
+    <form method="post" action="/settings/location-view" class="card-body compact">
+      <label>{{ _("View of the storage locations") }}
+        <select name="view">{% for v in location_views %}<option value="{{ v }}"{% if v == location_view %} selected{% endif %}>{{ {"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")}[v] }}</option>{% endfor %}</select></label>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+      {% if my_location_view in location_views and my_location_view != location_view %}<p class="m0 hint wide view-mine">{{ _("In this browser now: {view} (chosen on the page). Saving sets it here too.", view={"large": _("Large cards"), "small": _("Small cards"), "list": _("List"), "compact": _("Collapsed list")}[my_location_view]) }}</p>{% endif %}
+    </form>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("code") }} {{ _("API and maintenance") }}</h2></div>
+    <div class="card-body stack">
+      <a class="link-row" href="/mcp-setup"><span class="pi">{{ ui.icon("circuitry") }}</span><span><b>{{ _("Connect an AI assistant (MCP)") }}</b><small>{{ _("add and find parts from the computer or the phone") }}</small></span>{{ ui.icon("arrow-right") }}</a>
+      <a class="link-row" href="/docs"><span class="pi">{{ ui.icon("code") }}</span><span><b>{{ _("API reference") }}</b><small>{{ _("all fields and responses") }}</small></span>{{ ui.icon("arrow-right") }}</a>
+      <form method="post" action="/settings/reindex"><button class="btn small ghost" title="{{ _('If the search does not find a part that is there. Normally it is not needed: the search updates by itself. Parts are not changed.') }}">{{ _("Rebuild search") }}</button></form>
+    </div>
+  </section>
+  <section class="card flush">
+    <div class="card-head" id="backups"><h2>{{ ui.icon("shield") }} {{ _("Backups") }}</h2>
+      <form method="post" action="/settings/backup" data-busy="{{ _('Making a copy…') }}"><button class="btn small primary">{{ _("Make one now") }}</button></form></div>
+    <div class="card-body">
+      <form method="post" action="/settings/backup-interval" class="compact backup-when">
+        <label>{{ _("Make a copy automatically") }}
+          <select name="hours">{% for h in backup_intervals %}<option value="{{ h }}"{% if h == backup_interval %} selected{% endif %}>{{ {0: _("Never (off)"), 24: _("Once a day"), 168: _("Once a week"), 720: _("Once a month")}[h] }}</option>{% endfor %}</select></label>
+        <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+      </form>
+      <p class="m0 hint">{% if backup_interval %}{{ _("Next copy: {when}.", when=backup_next|when_full) }} {% else %}<span class="view-mine">{{ _("Automatic copies are off: only “Make one now” makes one.") }}</span> {% endif %}{{ _("Made by the backup service in Docker, counted from the last copy. The last {n} are kept. Now and then, copy one to another device.", n=backup_keep) }}</p>
+      {% if backups %}<ul class="backup-list">{% for b in backups %}<li><a href="/settings/backup/{{ b.name }}">{{ b.name }}</a><span class="muted">{{ _("{n} MB", n=(b.stat().st_size / 1048576)|num(digits=1)) }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+  </section>
+</div>
+<div class="set-col tall">
+  <section class="card flush" id="money">
+    <div class="card-head"><h2>{{ ui.icon("coins") }} {{ _("Prices and currencies") }}</h2></div>
+    <form method="post" action="/settings/currency" class="card-body compact">
+      <label class="wide">{{ _("Default currency") }}
+        <select name="currency">{% for c in money.choices %}<option value="{{ c }}" {% if c == money.default %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        <small>{{ _("For new prices and for the total on the dashboard. Prices that are already there stay in their own currency.") }}</small></label>
+      <label class="wide">{{ _("Local currency") }}
+        <select name="local">{% for c in money.choices %}<option value="{{ c }}" {% if c == money.local %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        <small>{{ _("The currency of your country: its rate to the dollar is shown first. Below it, the currencies your parts have.") }}</small></label>
+      <label class="check wide"><input type="checkbox" name="auto" value="1" data-rates-auto {% if money.auto %}checked{% endif %}> {{ _("International exchange rates, updated every day") }}</label>
+      {% for cur, rate in money.rates %}
+      <label>{{ _("1 {base} in {currency}", base=money.base, currency=cur) }}
+        <input type="hidden" name="rate_currency" value="{{ cur }}">
+        <input name="rate" value="{{ rate }}" inputmode="decimal" autocomplete="off" placeholder="{{ _('no rate') }}" {% if money.auto %}readonly{% endif %}></label>
+      {% endfor %}
+      <p class="m0 hint wide">{% if money.date %}{{ _("The rates are for {date}.", date=money.date|day) }}{% else %}{{ _("There are no rates yet.") }}{% endif %} {{ _("A currency without a rate is shown separately in the total.") }}
+        {% if money.auto %}<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">{{ _("Rates by Exchange Rate API") }}</a>{% endif %}</p>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button>
+        {% if money.auto %}<button class="btn ghost" formaction="/settings/rates">{{ _("Update now") }}</button>{% endif %}</div>
+    </form>
+  </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("shield") }} {{ _("Admin password") }}</h2></div>
+    <form method="post" action="/settings/password" class="card-body compact">
+      <label class="wide">{{ _("Current password") }} <input type="password" name="old" required autocomplete="current-password"></label>
+      <label>{{ _("New") }} <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
+      <label>{{ _("Once more") }} <input type="password" name="new2" required minlength="6" autocomplete="new-password"></label>
+      <div class="actions wide"><button class="btn">{{ _("Change password") }}</button></div>
+    </form>
+    <form method="post" action="/settings/recovery-code" class="card-body recovery-row">
+      <span><b>{{ _("Recovery code") }}</b>
+        <small>{% if has_code %}{{ _("Created. It helps if you forget the password.") }}{% else %}{{ _("Not created yet: if you forget the password, it can only be reset by a command on the computer that runs the site.") }}{% endif %}</small></span>
+      <button class="btn small {% if not has_code %}accent{% endif %}"
+        {% if has_code %}data-confirm="{{ _('Create a new recovery code?') }}" data-confirm-detail="{{ _('The old code will stop working.') }}" data-confirm-ok="{{ _('Create') }}"{% endif %}>
+        {% if has_code %}{{ _("Create a new one") }}{% else %}{{ _("Create a code") }}{% endif %}</button>
+    </form>
+  </section>
+</div>
+</div></div>
+{% endblock %}

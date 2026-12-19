@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ title or _("Search: {q}", q=q) }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    <h1>{{ title or _("“{q}”", q=q) }}{% if parts %}<span class="count-badge">{{ parts|length|num }}</span>{% endif %}</h1>
+    {% if subtitle %}<p class="lead">{{ subtitle }}</p>
+    {% elif q %}<p class="lead">{{ _("Values can be written any way: 4k7, 4.7k, 4.7 kΩ, 4700, 472.") }}</p>{% endif %}
+  </div>
+</header>
+{% if q %}
+  {% if parts or not (found and (found.similar or found.nearest)) %}
+    {% with show_cat=true, empty_text=_("Nothing found. Try another spelling or a part of the marking.") %}{% include "_parts_table.html" %}{% endwith %}
+  {% endif %}
+  {% include "_search_extras.html" %}
+{% else %}
+  {% with show_cat=true %}{% include "_parts_table.html" %}{% endwith %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Categories") }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-text">
+    {{ ui.crumbs([(_("Settings"), "/settings")]) }}
+    <h1>{{ _("Categories and fields") }}</h1>
+    <p class="lead">{{ _("Parent categories are folders; fields are set in subcategories.") }}</p>
+    <p class="m0 hint">{{ _("Drag a category by its handle to change the order: up or down among those on the same level, together with its subcategories.") }}</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="/settings/categories/sort-by-name">
+      <button class="btn" data-confirm="{{ _('Put the categories in alphabetical order?') }}" data-confirm-ok="{{ _('Sort by name') }}"
+              data-confirm-detail="{{ _('Each level on its own: the top level, and inside every category its subcategories. Nothing moves to another category; the order you set by dragging is replaced.') }}">{{ ui.icon("filter") }} {{ _("Sort by name") }}</button>
+    </form>
+    <a class="btn accent" href="/settings/categories/0">{{ ui.icon("plus") }} {{ _("New category") }}</a>
+  </div>
+</header>
+<div class="table-wrap">
+<table class="simple cats-table" data-reorder="/settings/categories/reorder"
+       data-saved="{{ _('The order is saved') }}" data-failed="{{ _('The order was not saved') }}">
+  <tr><th>{{ _("Name") }}</th><th>{{ _("Own fields") }}</th><th class="num">{{ _("Parts") }}</th><th></th></tr>
+  {% for c, depth in tree %}
+  <tr class="hue-{{ hue(c) }}{% if c.id == new_id %} saved{% endif %}" id="cat-{{ c.id }}" data-id="{{ c.id }}" data-parent="{{ c.parent_id or '' }}" data-depth="{{ depth }}">
+    <td style="padding-left: {{ 0.9 + depth * 1.6 }}rem">
+      <div class="cat-cell"><span class="grip" title="{{ _('Drag to change the order') }}" aria-hidden="true">{{ ui.icon("menu") }}</span>
+      <a href="/settings/categories/{{ c.id }}" style="display:inline-flex;align-items:center;gap:.6rem;color:var(--fg);font-weight:{{ 700 if depth == 0 else 500 }}">
+        {% if depth == 0 %}{{ ui.cat_av(c, "sm") }}{% else %}<span class="tree-branch" aria-hidden="true"></span>{% endif %}{{ c.name }}</a></div></td>
+    <td class="sub">{{ c.attributes|map(attribute='name')|join(', ') or '—' }}</td>
+    <td class="num">{{ counts.get(c.id, 0)|num }}{% if own.get(c.id, 0) != counts.get(c.id, 0) %} <small>{{ _("({n} own)", n=own.get(c.id, 0)) }}</small>{% endif %}</td>
+    <td class="num">{% if depth < max_depth %}<a class="btn small ghost" href="/settings/categories/0?parent={{ c.id }}" title="{{ _('Add a subcategory') }}">{{ ui.icon("plus") }} {{ _("subcategory") }}</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

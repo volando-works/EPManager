@@ -1,0 +1,12 @@
+{# "You already have this" in the form of a new part; loaded while the name is typed (/p/new/duplicates). Needs: matches #}
+{% import "_ui.html" as ui %}
+{% for m in matches %}{% set p = m.part %}
+<div class="dup">
+  {{ ui.icon("info") }}
+  <span class="dup-text"><b>{% if m.sure %}{{ _("You already have this") }}{% else %}{{ _("You have a similar one: check whether it is new or used") }}{% endif %}</b>
+    <a href="/p/{{ p.id }}" target="_blank">{{ p.name }}</a>
+    <small>{{ _("{n} pcs", n=p.quantity|num) }}{% if p.location or p.former_location %} · {{ ui.place(p, link=false) }}{% endif %}{% if p.mpn and p.mpn != p.name %} · {{ p.mpn }}{% endif %}{% if p.manufacturer %} · {{ p.manufacturer.name }}{% endif %}{% if p.condition_label %} · {{ p.condition_label }}{% endif %}</small></span>
+  <button type="button" class="btn small" data-add-to="/p/{{ p.id }}/adjust">{{ ui.icon("plus") }} {{ _("Add to it") }}</button>
+</div>
+{% endfor %}
+{% if matches %}<small class="hint">{{ _("If it is a different part, just fill in the form and save: it will be separate.") }}</small>{% endif %}

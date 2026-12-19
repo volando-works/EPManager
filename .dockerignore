@@ -1,0 +1,20 @@
+# live data: database, secret_key, backups, uploaded files — never in the image
+data/
+# macOS metadata and Python caches
+**/._*
+**/.DS_Store
+**/__pycache__/
+**/*.pyc
+# not needed at runtime
+tests/
+tools/
+.venv/
+venv/
+.git/
+.pytest_cache/
+# local settings and anything that may hold secrets
+.idea/
+.claude/
+.env
+*.sqlite3
+*.tar.gz

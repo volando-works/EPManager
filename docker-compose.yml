@@ -1,0 +1,54 @@
+# logs are kept small: an open KiCad asks the site about once a minute, and the disk is an SD card
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "5m", max-file: "3"}
+
+# your time zone, for the times in the stock log and the names of backups: change it to yours,
+# e.g. Europe/Madrid, Europe/Warsaw, America/New_York (the list: en.wikipedia.org/wiki/List_of_tz_database_time_zones)
+x-env: &env
+  TZ: Europe/Kyiv
+
+services:
+  web:
+    image: volandoworks/epmanager:latest
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      <<: *env
+      # ECM_LANG: uk   # the site's language until it is changed in Settings, and of the starter categories
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "80:8000"   # open as http://<orange-pi-address>/
+    volumes:
+      - ./data:/data
+  mcp:
+    # only the MCP server, for Claude on the phone: open it to the internet with Tailscale Funnel (see README)
+    image: volandoworks/epmanager:latest
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      <<: *env
+      # ECM_PUBLIC_URL: https://orangepi.tail1234.ts.net   # if Claude cannot log in: the address `tailscale funnel status` shows
+      # ECM_SITE_URL: http://192.168.1.50                  # the site at home, for links to parts in Claude's answers
+    security_opt: ["no-new-privileges:true"]
+    # the client's address comes from X-Forwarded-For, trusted only from Docker's own networks (where Tailscale's
+    # connection arrives): anything a client writes there itself is ignored, so the password limit holds
+    command: ["uvicorn", "app.mcp.public:app", "--host", "0.0.0.0", "--port", "8001", "--proxy-headers",
+              "--forwarded-allow-ips", "127.0.0.1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8"]
+    ports:
+      - "127.0.0.1:8001:8001"   # this computer only: Tailscale takes it from here
+    volumes:
+      - ./data:/data
+    depends_on:
+      - web
+  backup:
+    image: volandoworks/epmanager:latest
+    restart: unless-stopped
+    logging: *logging
+    environment: *env
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "-m", "app.backup", "--loop"]
+    volumes:
+      - ./data:/data
+    depends_on:
+      - web

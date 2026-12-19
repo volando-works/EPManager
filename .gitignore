@@ -1,0 +1,14 @@
+data/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
+._*
+# local settings of the editor and of Claude Code (paths of this computer), and anything that may hold secrets
+.idea/
+.claude/
+.env
+*.sqlite3
+*.tar.gz

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ loc.name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="ph-main">
+    {% if loc.photo %}<a href="/media/{{ loc.photo }}" target="_blank" rel="noopener" title="{{ _('Open the photo') }}">{{ ui.loc_ic(loc, "box", "lg") }}</a>
+    {% else %}{{ ui.loc_ic(loc, "box", "lg") }}{% endif %}
+    <div class="ph-text">
+      {% set trail = [(_("Locations"), "/locations")] %}{% for n in ancestors %}{% set _x = trail.append((n.name, "/locations/" ~ n.id)) %}{% endfor %}
+      {{ ui.crumbs(trail) }}
+      <h1>{{ loc.name }}<span class="count-badge">{{ parts|length|num }}</span></h1>
+      {% if loc.description %}<p class="lead">{{ loc.description }}</p>{% endif %}
+    </div>
+  </div>
+  {% if admin %}<div class="actions"><a class="btn" href="/settings/locations/{{ loc.id }}">{{ ui.icon("edit") }} {{ _("Change") }}</a></div>{% endif %}
+</header>
+{% if loc.children %}
+<div class="chips subcats">{% for c in loc.children %}<a class="chip" href="/locations/{{ c.id }}">{{ ui.icon("drawer") }} {{ c.name }}</a>{% endfor %}</div>
+{% endif %}
+{% with show_cat=true, empty_text=_("Nothing is stored here yet.") %}{% include "_parts_table.html" %}{% endwith %}
+{% endblock %}

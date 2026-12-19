@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ cat.name }}{% endblock %}
+{% block content %}
+{% set h = hue(cat) %}
+<header class="page-head hue-{{ h }}">
+  <div class="ph-main">
+    {{ ui.cat_av(cat, "lg") }}
+    <div class="ph-text">
+      {% set trail = [(_("Catalog"), "/catalog")] %}{% for c in cat.ancestors %}{% set _x = trail.append((c.name, "/c/" ~ c.slug)) %}{% endfor %}
+      {{ ui.crumbs(trail) }}
+      <h1>{{ cat.name }}<span class="count-badge">{% if parts|length != total %}{{ _("{shown} of {total}", shown=parts|length|num, total=total|num) }}{% else %}{{ parts|length|num }}{% endif %}</span></h1>
+    </div>
+  </div>
+  {% if admin %}<div class="actions"><a class="btn accent" href="/p/new?category={{ cat.slug }}">{{ ui.icon("plus") }} {{ _("Add part") }}</a></div>{% endif %}
+</header>
+
+{% if cat.children %}
+<div class="chips subcats hue-{{ h }}">
+  {% for c in cat.children %}
+  <a class="chip {% if not counts.get(c.id) %}zero{% endif %}" href="/c/{{ c.slug }}">{{ c.name }}{% if counts.get(c.id) %} <b>{{ counts.get(c.id)|num }}</b>{% endif %}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# active filters as chips; each one is removed with one click #}
+{% set active_list = [] %}
+{% for a in filter_fields %}
+  {% set lo, hi, ex = params.get('f_' ~ a.key ~ '_min'), params.get('f_' ~ a.key ~ '_max'), params.get('f_' ~ a.key) %}
+  {% if lo or hi %}{% set _x = active_list.append((a.name ~ ": " ~ (lo or "…") ~ " – " ~ (hi or "…"), ['f_' ~ a.key ~ '_min', 'f_' ~ a.key ~ '_max'])) %}{% endif %}
+  {% if ex %}{% set _x = active_list.append((a.name ~ ": " ~ ((_("yes") if ex == "1" else _("no")) if a.kind == "bool" else ex), ['f_' ~ a.key])) %}{% endif %}
+{% endfor %}
+{% if params.get('stock') == '1' %}{% set _x = active_list.append((_("in stock only"), ['stock'])) %}{% endif %}
+{% if params.get('loc') %}{% for l in locations if l.id|string == params.get('loc') %}{% set _x = active_list.append((_("Location: {path}", path=l.path), ['loc'])) %}{% endfor %}{% endif %}
+{% if q %}{% set _x = active_list.append((_("Search: {q}", q=q), ['q'])) %}{% endif %}
+{% if active_list %}
+<div class="active-filters hue-{{ h }}">
+  {% for label, keys in active_list %}
+  {% set rest = [] %}{% for k, v in params.items() if k not in keys and v %}{% set _x = rest.append((k, v)) %}{% endfor %}
+  <a class="chip on" href="?{{ rest|urlencode }}" title="{{ _('Remove filter') }}">{{ label }} <span class="x">{{ ui.icon("x") }}</span></a>
+  {% endfor %}
+  <a class="btn small ghost" href="/c/{{ cat.slug }}">{{ _("Reset all") }}</a>
+</div>
+{% endif %}
+
+<details class="card filter-card" {% if active and not active_list %}open{% endif %}>
+<summary>{{ ui.icon("filter") }} {{ _("Filters and sorting") }}</summary>
+<form method="get" class="fgrid">
+  <label class="wide">{{ _("Search in category") }} <input type="search" name="q" value="{{ q }}" placeholder="{{ _('e.g. 0805, BC547, 10k') }}"></label>
+  {% for a in cat.fields %}
+    {% if a.kind == "number" %}
+      <label>{{ a.name }}{% if a.unit %}, {{ unit_label(a.unit) }}{% endif %}
+        <span class="range">
+          <input name="f_{{ a.key }}_min" value="{{ params.get('f_' ~ a.key ~ '_min', '') }}" placeholder="{{ _('from') }}">
+          <input name="f_{{ a.key }}_max" value="{{ params.get('f_' ~ a.key ~ '_max', '') }}" placeholder="{{ _('to') }}">
+        </span>
+      </label>
+    {% elif a.kind == "bool" %}
+      <label>{{ a.name }}
+        <select name="f_{{ a.key }}"><option value="">{{ _("all") }}</option>
+          <option value="1" {% if params.get('f_' ~ a.key) == '1' %}selected{% endif %}>{{ _("yes") }}</option>
+          <option value="0" {% if params.get('f_' ~ a.key) == '0' %}selected{% endif %}>{{ _("no") }}</option></select>
+      </label>
+    {% elif choices.get(a.key) %}
+      <label>{{ a.name }}
+        <select name="f_{{ a.key }}"><option value="">{{ _("all") }}</option>
+          {% for c in choices[a.key] %}<option {% if params.get('f_' ~ a.key) == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endif %}
+  {% endfor %}
+  <label>{{ _("Location") }}
+    <select name="loc"><option value="">{{ _("anywhere") }}</option>
+      {% for l in locations %}<option value="{{ l.id }}" {% if params.get('loc') == l.id|string %}selected{% endif %}>{{ l.path }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ _("Sort") }}
+    <select name="sort">
+      <option value="">{{ _("by value") }}</option>
+      {% for k, v in sorts.items() %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}
+      {% for a in cat.fields %}<option value="a_{{ a.key }}" {% if sort == 'a_' ~ a.key %}selected{% endif %}>{{ _("by: {field}", field=a.name|lower) }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="check"><input type="checkbox" name="stock" value="1" {% if params.get('stock') == '1' %}checked{% endif %}> {{ _("in stock only") }}</label>
+  <div class="actions"><button class="btn primary">{{ _("Show") }}</button> <a class="btn ghost" href="/c/{{ cat.slug }}">{{ _("Reset") }}</a></div>
+</form>
+<p class="hint">{% if cat.children and not cat.fields %}{{ _("Field filters are inside the subcategories.") }} {% endif %}{{ _("Values can be written briefly:") }} <code>4k7</code>, <code>100n</code>, <code>2u2</code>, <code>1M</code>, <code>1/4</code>.</p>
+</details>
+
+{% if parts or not (found and (found.similar or found.nearest)) %}
+{% with show_cat=cat.children|length > 0, empty_text=(_("There are no parts in this category yet.") if not total else _("Nothing matches the filters.")) %}{% include "_parts_table.html" %}{% endwith %}
+{% endif %}
+{% include "_search_extras.html" %}
+{% endblock %}

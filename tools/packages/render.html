@@ -1,0 +1,60 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports": {"three": "./three/build/three.module.js", "three/addons/": "./three/examples/jsm/"}}</script>
+</head><body style="margin:0;background:transparent">
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+const SIZE = 768;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(SIZE, SIZE);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const loader = new GLTFLoader();
+
+window.renderModel = async (url) => {
+  const gltf = await loader.loadAsync(url);
+  const scene = new THREE.Scene();
+  scene.environment = envTex;
+  scene.environmentIntensity = 1.0;
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 6, 4); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-4, 2, -2); scene.add(fill);
+  // KiCad: "up" is the Z axis; in three.js it is Y. Scaled to a unit sphere (models are in metres)
+  const model = new THREE.Group();
+  gltf.scene.rotation.x = -Math.PI / 2;
+  model.add(gltf.scene);
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m) => {
+      const c = m.color; const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      const sat = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+      if (lum > 0.3 && sat < 0.15) { m.metalness = 1.0; m.roughness = 0.28; m.color.setRGB(0.86, 0.86, 0.84); }   // leads, contacts
+      else { m.metalness = 0.0; m.roughness = 0.45; }                           // body
+      if (lum < 0.02) m.color.setRGB(0.018, 0.018, 0.02);                       // black does not turn into a hole
+    });
+  });
+  scene.add(model);
+  let sphere = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+  model.scale.setScalar(1 / sphere.radius);
+  const box = new THREE.Box3().setFromObject(model);
+  model.position.sub(box.getCenter(new THREE.Vector3()));
+  sphere = new THREE.Box3().setFromObject(model).getBoundingSphere(new THREE.Sphere());
+  const camera = new THREE.PerspectiveCamera(22, 1, 0.01, 1000);
+  const dir = new THREE.Vector3(1.0, 0.85, 1.25).normalize();
+  const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(22 / 2)) * 1.02;
+  camera.position.copy(dir.multiplyScalar(dist));
+  camera.lookAt(0, 0, 0);
+  renderer.setClearColor(0x000000, 0);
+  renderer.render(scene, camera);
+  const url_ = renderer.domElement.toDataURL("image/png");
+  scene.remove(model);
+  return url_;
+};
+window.ready = true;
+</script></body></html>

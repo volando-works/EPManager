@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}{{ _("Stock log") }}{% endblock %}
+{% block content %}
+<header class="page-head"><div class="ph-text">
+  <h1>{{ _("Stock log") }}</h1>
+  <p class="lead">{{ _("Every quantity change: received, taken, edited.") }}
+    <span class="log-total">{{ ngettext("{n} record", "{n} records", total, n=total|num) }}{% if chosen is not none %} · {{ _("filtered") }}{% endif %}{% if pages > 1 %} · {{ _("page {page} of {pages}", page=page, pages=pages) }}{% endif %}</span></p>
+</div>
+{% if chosen is not none %}<div class="actions"><a class="btn" href="/movements">{{ ui.icon("x") }} {{ _("Clear the filter") }}</a></div>{% endif %}
+</header>
+{% if movements %}
+<div class="table-wrap">
+<table class="parts journal">
+  <thead><tr><th>{{ _("When") }}</th><th>{{ _("Part") }}</th><th>{{ _("Location") }}</th><th class="num">{{ _("Change") }}</th><th class="num">{{ _("Now") }}</th><th class="af-th">{{ _("Comment") }}
+    <details class="af{% if chosen is not none %} on{% endif %}" data-autofilter>
+      <summary class="af-btn" title="{{ _('Filter by comment') }}" aria-label="{{ _('Filter by comment') }}">{{ ui.icon("filter") }}</summary>
+      <form class="af-pop" method="get" action="/movements">
+        <input type="hidden" name="f" value="1">
+        <input type="search" class="af-search" placeholder="{{ _('Search') }}" aria-label="{{ _('Search') }}" data-af-search>
+        <label class="af-all"><input type="checkbox" data-af-all> {{ _("(Select all)") }}</label>
+        <div class="af-list">
+          {% for token, label, n in options %}
+          <label class="af-item{% if token == '@production' %} prod{% endif %}" data-af-text="{{ label|lower }}"><input type="checkbox" name="c" value="{{ token }}"{% if chosen is none or token in chosen %} checked{% endif %}>
+            <span>{% if token == '@production' %}<span class="kind-badge">{{ ui.icon("circuitry") }} {{ label }}</span>{% else %}{{ label }}{% endif %}</span><small>{{ n|num }}</small></label>
+          {% endfor %}
+        </div>
+        <div class="af-actions"><button class="btn primary small">{{ _("OK") }}</button>
+          <a class="btn ghost small" href="/movements">{{ _("Clear the filter") }}</a></div>
+      </form>
+    </details></th></tr></thead>
+  <tbody>
+  {% for m in movements %}
+  <tr>
+    <td class="sub">{{ m.created_at|when_full }}</td>
+    <td class="name"><a href="/p/{{ m.part.id }}">{{ m.part.name }}</a><div class="sub">{{ m.part.category.name }}</div></td>
+    <td class="sub{% if not m.part.location %} none{% endif %}">{{ ui.place(m.part, link=false) }}</td>
+    <td class="num {% if m.delta > 0 %}plus{% else %}minus{% endif %}">{{ m.delta|num(sign=true) }}</td>
+    <td class="num">{{ m.quantity_after|num }}</td>
+    <td class="sub">{% if m.kind == "production" %}<span class="kind-badge">{{ ui.icon("circuitry") }} {{ _("Production") }}</span> {% endif %}{{ note_label(m.note) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="{{ _('Pages') }}">
+  {% set q = ("&" ~ keep) if keep else "" %}
+  {% if page > 1 %}<a class="btn" href="?page={{ page - 1 }}{{ q }}" rel="prev">{{ ui.icon("arrow-left") }} {{ _("Newer") }}</a>{% endif %}
+  <span class="pages">{% for n in page_numbers %}{% if n is none %}<span class="gap">…</span>{% elif n == page %}<span class="pg on" aria-current="page">{{ n }}</span>{% else %}<a class="pg" href="?page={{ n }}{{ q }}">{{ n }}</a>{% endif %}{% endfor %}</span>
+  {% if page < pages %}<a class="btn" href="?page={{ page + 1 }}{{ q }}" rel="next">{{ _("Older") }} {{ ui.icon("arrow-right") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p class="muted center">{% if chosen is not none %}{{ _("Nothing matches the filter.") }}{% else %}{{ _("No changes yet.") }}{% endif %}</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{# The "Nearest values" and "Did you mean" blocks. Needs: found #}
+{% import "_ui.html" as ui %}
+{% if found and found.nearest %}
+<section class="extra">
+  <h2>{{ _("No exact {value}. The nearest:", value=display_value(found.missing)) }}</h2>
+  <div class="near">
+    {% for p, v, u in found.nearest %}
+    <a class="near-item {% if p.quantity == 0 %}empty{% endif %}" href="/p/{{ p.id }}">
+      <b>{{ display_value((v, u)) }}</b>
+      <span>{{ p.name }}</span>
+      <small>{{ _("{n} pcs", n=p.quantity|num) }}{% if p.location or p.former_location %} · {{ ui.place(p, link=false) }}{% endif %}</small>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if found and found.similar %}
+<section class="extra">
+  <h2>{% if found.exact %}{{ _("Also similar") }}{% else %}{{ _("Did you mean") }}{% endif %}</h2>
+  {% with parts=found.similar, show_cat=true, columns=none %}{% include "_parts_table.html" %}{% endwith %}
+</section>
+{% endif %}

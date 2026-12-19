@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+{# The MCP login page. Stands alone, without the side menu: on the internet (Tailscale Funnel) only the MCP server is there. #}
+<html lang="{{ lang() }}" data-theme="workshop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1012">
+<meta name="referrer" content="same-origin">
+<title>{{ _("Allow access") }} · EPManager</title>
+<link rel="stylesheet" href="/static/style.css?v=63">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=3">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/favicon-64.png?v=3">
+</head>
+<body>
+<main class="standalone">
+<div class="card narrow auth">
+  <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+  <h1>{{ _("Allow access") }}</h1>
+  {% if fatal %}
+  <div class="form-error" role="alert">{{ error }}</div>
+  {% else %}
+  <p class="lead">{{ _("“{client}” asks for access to EPManager: to search parts, add new ones and change the stock.", client=client_name) }}</p>
+  <form method="post" action="/oauth/authorize">
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    {% for k, v in params.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <label>{{ _("Admin password") }} <input type="password" name="password" autofocus autocomplete="current-password"></label>
+    <button class="btn primary block" name="decision" value="allow">{{ _("Allow") }}</button>
+    <button class="btn block" name="decision" value="deny">{{ _("Deny") }}</button>
+  </form>
+  <p class="auth-foot">{{ _("The access stops working when the admin password is changed.") }}</p>
+  {% endif %}
+</div>
+</main>
+</body>
+</html>

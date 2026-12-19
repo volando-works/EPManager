@@ -1,0 +1,15 @@
+{% import "_ui.html" as ui %}
+<div class="attr-row" data-i="{{ i }}">
+  <input type="hidden" name="a_{{ i }}_id" value="{{ a.id if a else '' }}">
+  <label>{{ _("Name") }} <input name="a_{{ i }}_name" value="{{ a.name if a else '' }}" placeholder="{{ _('e.g. Voltage') }}"></label>
+  <label>{{ _("Key") }} <input name="a_{{ i }}_key" value="{{ a.key if a else '' }}" placeholder="voltage" pattern="[a-z][a-z0-9_]*"></label>
+  <label>{{ _("Type") }} <select name="a_{{ i }}_kind">{% for k, n in ATTR_KINDS.items() %}<option value="{{ k }}" {% if a and a.kind == k %}selected{% endif %}>{{ _(n) }}</option>{% endfor %}</select></label>
+  <label>{{ _("Unit") }} <input name="a_{{ i }}_unit" value="{{ unit_label(a.unit) if a else '' }}" list="unit-list" placeholder="{{ _('V, A, Ω, F…') }}"></label>
+  <label>{{ _("Order") }} <input name="a_{{ i }}_sort" type="number" value="{{ a.sort if a else (i|int * 10 if i != '__I__' else 100) }}"></label>
+  <label class="wide">{{ _("Options (for “Choice”)") }} <textarea name="a_{{ i }}_choices" rows="2">{{ a.choices if a else '' }}</textarea></label>
+  <label class="check"><input type="checkbox" name="a_{{ i }}_in_list" value="1" {% if not a or a.in_list %}checked{% endif %}> {{ _("column in the table") }}</label>
+  {% if a %}<input type="hidden" name="a_{{ i }}_delete" value="" data-attr-delete>{% endif %}
+  <button type="button" class="attr-del" data-attr-del title="{{ _('Delete the field') }}" aria-label="{{ _('Delete the field') }}">{{ ui.icon("trash", "ic-bin") }}</button>
+  <div class="attr-gone wide" hidden>{{ ui.icon("trash") }} <span>{{ _("The field will be deleted when you save") }}</span>
+    <button type="button" class="btn small ghost" data-attr-undo>{{ _("Undo") }}</button></div>
+</div>
