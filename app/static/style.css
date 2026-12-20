@@ -1205,6 +1205,21 @@ input[name=rate][readonly] { color: var(--muted); border-style: dashed; }
 .parts.build .qty-in { width: 84px; text-align: right; }
 .parts.build tr.skip td { opacity: .6; }
 @media (max-width: 560px) { .build-head { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  /* production: the references and the schematic part on top, the stock part across the row, then the numbers with their captions */
+  .parts.build tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem .75rem; }
+  .parts.build td.refs { grid-column: 1; grid-row: 1; max-width: none; }
+  .parts.build td:nth-child(2) { grid-column: 2 / -1; grid-row: 1; min-width: 0; overflow-wrap: anywhere; }
+  .parts.build td.name { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .parts.build td.name :is(input, select) { width: 100%; }
+  .parts.build .name a::after { content: none; }  /* here the row is a form, not a link to the part */
+  .parts.build td.num { grid-row: 3; text-align: left; align-self: start; }
+  .parts.build td:nth-child(4) { grid-column: 1; }
+  .parts.build td:nth-child(5) { grid-column: 2; }
+  .parts.build td:nth-child(6) { grid-column: 3; }
+  .parts.build td.num::before { content: attr(data-cap); display: block; margin-bottom: .25rem; color: var(--muted);
+    font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+}
 
 /* ---------- finish: the quiet details shared by all themes ---------- */
 html { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }

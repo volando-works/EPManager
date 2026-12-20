@@ -79,9 +79,9 @@
           {% elif ln.value or ln.mpn %}{{ _("not found: choose a part, or leave empty if it is not from the stock") }}{% endif %}</div>
         {% endif %}
       </td>
-      <td class="num"><input class="qty-in" type="number" name="l{{ i }}_qty" min="0" value="{{ ln.qty }}" inputmode="numeric" aria-label="{{ _('Quantity') }}"></td>
-      <td class="num">{% if r.part %}{{ r.need|num }}{% else %}—{% endif %}</td>
-      <td class="num">{% if r.part %}{{ r.part.quantity|num }}{% if r.short %}<div class="minus">{{ _("short by {n}", n=r.short|num) }}</div>{% endif %}{% else %}—{% endif %}</td>
+      <td class="num" data-cap="{{ _('Quantity') }}"><input class="qty-in" type="number" name="l{{ i }}_qty" min="0" value="{{ ln.qty }}" inputmode="numeric" aria-label="{{ _('Quantity') }}"></td>
+      <td class="num" data-cap="{{ _('Needed') }}">{% if r.part %}{{ r.need|num }}{% else %}—{% endif %}</td>
+      <td class="num" data-cap="{{ _('In stock') }}">{% if r.part %}{{ r.part.quantity|num }}{% if r.short %}<div class="minus">{{ _("short by {n}", n=r.short|num) }}</div>{% endif %}{% else %}—{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
