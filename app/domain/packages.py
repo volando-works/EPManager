@@ -7,7 +7,7 @@ picture depends on the category ("family")."""
 import re
 
 from ..config import BASE_DIR
-from ..i18n import N_, _, gettext, ngettext
+from ..i18n import LANGUAGES, N_, _, gettext, ngettext
 from ..models import Category
 
 IMG_DIR = BASE_DIR / "static" / "packages"
@@ -90,6 +90,12 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9а-яіїє]", "", (s or "").lower())
 
 
+# values that are words are stored in the language the categories were created in: "Zylinder 2×6"
+for _lang in LANGUAGES:
+    for _word, _name in (("Cylinder 2×6", "xtal-2x6"), ("Cylinder 3×8", "xtal-3x8")):
+        ALIASES.setdefault(_norm(gettext(_word, _lang)), _name)
+_THROUGH_HOLE = {"tht"} | {_norm(gettext("Through-hole", _lang)) for _lang in LANGUAGES}
+
 # every picture is also found by its own name: "TSSOP-16", "tssop16" → tssop-16
 for _name in AVAILABLE:
     ALIASES.setdefault(_norm(_name), _name)
@@ -124,7 +130,7 @@ def image_name(value: str, fam: str = "") -> str | None:
         letter = head_n[:1] if len(head_n) == 1 else ""
         if letter in "abcde" and letter:
             candidates.append(f"tant-{letter}")
-        if head_n in ("throughhole", "вивідний", "tht"):
+        if head_n in _THROUGH_HOLE:
             candidates.append("tant-tht")
     if fam == "c" and head_n == "tht":
         candidates.append("cap-disc")

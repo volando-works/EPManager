@@ -5,7 +5,7 @@ from ..models import AttributeDef, Category
 from .errors import ValidationError
 
 KINDS = ("number", "text", "choice", "bool")
-YES_WORDS = ("1", "true", "on", "yes", "y", "+", "так")
+YES_WORDS = ("1", "true", "on", "yes", "y", "+", "так", "sí", "ja", "tak", "evet")
 
 
 def normalize_attr(adef: AttributeDef, raw):

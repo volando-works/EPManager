@@ -1162,5 +1162,7 @@
  "If the login page does not open or the app says it could not sign in, use an access key instead.": "Якщо сторінка входу не відкривається або програма пише, що не вдалося увійти, скористайтеся ключем доступу.",
  "The link leads to an address in a local network: only links on the internet can be downloaded": "Посилання веде на адресу в локальній мережі: завантажувати можна лише посилання з інтернету",
  "Local currency": "Місцева валюта",
- "The currency of your country: its rate to the dollar is shown first. Below it, the currencies your parts have.": "Валюта вашої країни: її курс до долара показано першим. Нижче — валюти, в яких ціни ваших деталей."
+ "The currency of your country: its rate to the dollar is shown first. Below it, the currencies your parts have.": "Валюта вашої країни: її курс до долара показано першим. Нижче — валюти, в яких ціни ваших деталей.",
+ "Located in": "Розташоване в",
+ "Changed by": "Зміна"
 }

@@ -1096,13 +1096,22 @@ label.drop-zone:hover .drop-ic { transform: translateY(-2px); }
 .ic-link:hover { text-decoration: none; }
 .ic-link:hover > span { text-decoration: underline; }
 
-/* language picker at the bottom of the menu (same look as the theme picker) */
-.lang-list { display: grid; gap: .125rem; padding: .25rem .25rem .5rem 2.5rem; }
-.lang-opt { display: flex; align-items: center; min-height: 32px; padding: 0 .625rem; border-radius: 8px;
-  color: var(--muted); font-size: .86rem; font-weight: 600; }
-.lang-opt:hover { text-decoration: none; color: var(--fg); background: var(--bg-2); }
-.lang-opt.on { color: var(--fg); background: var(--bg-2); }
-@media (pointer: coarse), (max-width: 760px) { .lang-opt { min-height: 44px; } }
+/* longer words of some languages: headings with a link or a button wrap on a phone instead of running out of the card */
+@media (max-width: 760px) { .section-head, .card-head { flex-wrap: wrap; } .card-head { row-gap: .25rem; } .recovery-row { flex-wrap: wrap; } }
+
+/* language picker at the bottom of the menu: a drop-down list that fills the whole row, so a click anywhere opens it;
+   the icon and the caption lie on top of it */
+.lang-pick { position: relative; color: var(--muted); }
+.lang-pick > .ic { position: absolute; left: .75rem; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); pointer-events: none; }
+.lang-pick > small { position: absolute; left: calc(1.5rem + 18px); top: .375rem; font-size: .72rem; font-weight: 600; line-height: 1.2; pointer-events: none; }
+.lang-pick select { min-height: 46px; padding: 1.1rem 2rem .3rem calc(1.5rem + 17px); appearance: none; appearance: base-select; border-color: transparent; background-color: transparent;
+  color: var(--fg); font-size: .86rem; font-weight: 650; line-height: 1.2; cursor: pointer; }
+.lang-pick select:hover { background-color: var(--bg-2); }
+.lang-pick select::picker-icon { display: none; }  /* the same caret as the theme picker instead */
+.lang-pick > .theme-caret { left: auto; right: .75rem; width: 14px; height: 14px; transition: transform .15s; }
+.lang-pick:has(select:open) > .theme-caret { transform: translateY(-50%) rotate(180deg); }
+.lang-pick option { font-size: .9rem; }
+@media (pointer: coarse), (max-width: 760px) { .lang-pick option { min-height: 44px; } }
 .kicad-names span { display: block; font-size: .82rem; letter-spacing: 0; }
 
 /* "You already have this" in the form of a new part */

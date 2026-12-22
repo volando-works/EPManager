@@ -2,7 +2,7 @@
 <form method="post" action="/locations/save" class="compact" enctype="multipart/form-data">
   {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
   <label>{{ _("Name") }} <input name="name" required maxlength="100" value="{{ edit.name if edit else '' }}" placeholder="{{ _('Cabinet, Drawer 2, TZT box') }}"></label>
-  <label>{{ _("Inside") }}
+  <label>{{ _("Located in") }}
     <select name="parent_id"><option value="">{{ _("— top level —") }}</option>
       {% for l in all_locations if not edit or l.id != edit.id %}<option value="{{ l.id }}" {% if (edit and edit.parent_id == l.id) or (not edit and parent_default == l.id) %}selected{% endif %}>{{ l.path }}</option>{% endfor %}
     </select></label>

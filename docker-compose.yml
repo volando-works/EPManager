@@ -15,7 +15,7 @@ services:
     logging: *logging
     environment:
       <<: *env
-      # ECM_LANG: uk   # the site's language until it is changed in Settings, and of the starter categories
+      # ECM_LANG: uk   # en, es, de, pl, tr or uk: the site's language until it is changed in Settings, and of the starter categories
     security_opt: ["no-new-privileges:true"]
     ports:
       - "80:8000"   # open as http://<orange-pi-address>/

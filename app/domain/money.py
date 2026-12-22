@@ -18,14 +18,16 @@ from .errors import ValidationError
 # the symbol that is stored and shown → other ways to write it
 CURRENCIES = {
     "грн": ("uah", "₴", "гривня", "гривні", "гривень"),
-    "$": ("usd", "us$", "долар", "долари", "доларів", "dollar", "dollars", "dólar", "dólares"),
+    "$": ("usd", "us$", "долар", "долари", "доларів", "dollar", "dollars", "dólar", "dólares", "dolar"),
     "€": ("eur", "євро", "euro", "euros"),
     "£": ("gbp", "фунт", "фунти", "фунтів", "pound", "pounds", "libra", "libras"),
-    "zł": ("pln", "zl", "злотий", "злоті", "злотих"),
+    "zł": ("pln", "zl", "złoty", "złote", "złotych", "злотий", "злоті", "злотих"),
+    "TRY": ("₺", "tl", "lira", "türk lirası"),
     "¥": ("cny", "rmb", "юань", "юані", "юанів"),
 }
 _ALIASES = {alias: symbol for symbol, aliases in CURRENCIES.items() for alias in (*aliases, symbol)}
 MAX_PRICE = 10**9  # per piece; a typing mistake beyond that would spoil the total
+_USUAL = {"uk": "грн", "es": "€", "de": "€", "pl": "zł", "tr": "TRY"}  # interface language -> the currency most likely used with it
 _DEFAULT, _RATES, _AUTO, _LOCAL = "currency", "currency_rates", "currency_rates_auto", "currency_local"
 
 
@@ -104,7 +106,7 @@ def used_currencies(db: Session) -> list[str]:
 
 def default_currency(db: Session) -> str:
     """The one chosen in the settings; until then the most used one, else the usual one for the language."""
-    return _read(db, _DEFAULT) or next(iter(used_currencies(db)), "") or {"uk": "грн", "es": "€"}.get(get_lang(), "$")
+    return _read(db, _DEFAULT) or next(iter(used_currencies(db)), "") or _USUAL.get(get_lang(), "$")
 
 
 def keep_default(db: Session) -> None:
@@ -166,7 +168,7 @@ def local_currency(db: Session) -> str:
     the default currency, unless that is the dollar; then the usual one for the site's language."""
     default = default_currency(db)
     return (_read(db, _LOCAL) or (default if default != BASE else "")
-            or {"uk": "грн", "es": "€"}.get(get_lang(), "€"))
+            or _USUAL.get(get_lang(), "€"))
 
 
 def settings_view(db: Session) -> dict:

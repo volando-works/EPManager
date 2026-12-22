@@ -45,7 +45,7 @@
         {% for c in cats %}{% set st = stats.get(c.id, (0, 0)) %}
         <a class="cat-row" href="/c/{{ c.slug }}">
           <span class="cat-name">{{ ui.cat_av(c) }}
-            <span><b>{{ c.name }}</b><small>{% for ch in c.children if stats.get(ch.id, (0, 0))[1] %}{{ ch.name|lower }}{% if not loop.last %} · {% endif %}{% endfor %}</small></span></span>
+            <span><b>{{ c.name }}</b><small>{% for ch in c.children if stats.get(ch.id, (0, 0))[1] %}{{ ch.name|midline }}{% if not loop.last %} · {% endif %}{% endfor %}</small></span></span>
           <span class="num items">{{ st[0]|num }}</span>
           <span class="num"><span class="pill">{{ _("{n} pcs", n=st[1]|num) }}</span></span>
           <span class="go">{{ ui.icon("arrow-right") }}</span>

@@ -117,6 +117,9 @@ templates.env.filters["when"] = _when
 templates.env.filters["day"] = lambda d: d.strftime(i18n.date_format()) if d else ""
 templates.env.filters["when_full"] = _when_full
 templates.env.filters["num"] = _num
+templates.env.filters["lower"] = lambda s: i18n.lower(str(s))  # knows the Turkish "İ"
+# a name in the middle of a line: in lower case, except in German, where nouns keep their capital
+templates.env.filters["midline"] = lambda s: str(s) if i18n.get_lang() == "de" else i18n.lower(str(s))
 templates.env.filters["money"] = price_text
 templates.env.globals["hue"] = _hue
 templates.env.globals["initials"] = _initials

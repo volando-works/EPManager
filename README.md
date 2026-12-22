@@ -26,11 +26,11 @@ On first start the site asks you to set an admin password and shows a one-time *
 
 ## Languages
 
-The interface is in English (the main one), Ukrainian and Spanish. The site's language is chosen in Settings → Language: English after
+The interface is in English (the main one), Spanish, German, Polish, Turkish and Ukrainian. The site's language is chosen in Settings → Language: English after
 the install (or `ECM_LANG`, if set). Each visitor can still pick another one at the bottom of the side menu
 (remembered in a cookie). The browser's language is not used for pages; the API follows `Accept-Language`.
 `ECM_LANG` also sets the language of the starter categories created on the very first start, and of
-`app.reset_password`. Set it in `docker-compose.yml` (uncomment `ECM_LANG: uk` under `environment`).
+`app.reset_password`. Set it in `docker-compose.yml` (uncomment `ECM_LANG: uk` under `environment`; the codes are `en`, `es`, `de`, `pl`, `tr`, `uk`).
 
 The time zone (times in the stock log, names of backups) is `TZ` at the top of `docker-compose.yml`: `Europe/Kyiv`
 there; change it to yours, e.g. `Europe/Madrid`. Without it the container runs in UTC.

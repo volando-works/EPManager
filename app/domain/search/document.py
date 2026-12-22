@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ... import units
-from ...i18n import LANGUAGES, gettext
+from ...i18n import LANGUAGES, gettext, lower
 from ...models import CONDITIONS, Category, Location, Part
 
 
@@ -34,7 +34,7 @@ def build_search_text(part: Part) -> str:
     if part.location:
         bits.append(part.location.path)
     text = " ".join(b for b in bits if b)
-    return " " + " ".join(text.lower().split()) + " "
+    return " " + " ".join(lower(text).split()) + " "
 
 
 def refresh_search_text(db: Session, part: Part) -> None:

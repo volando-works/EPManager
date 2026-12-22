@@ -1147,5 +1147,7 @@
  "If the login page does not open or the app says it could not sign in, use an access key instead.": "Si la página de inicio de sesión no se abre o la aplicación dice que no pudo iniciar sesión, usa una clave de acceso.",
  "The link leads to an address in a local network: only links on the internet can be downloaded": "El enlace lleva a una dirección de una red local: solo se pueden descargar enlaces de internet",
  "Local currency": "Moneda local",
- "The currency of your country: its rate to the dollar is shown first. Below it, the currencies your parts have.": "La moneda de tu país: su tipo de cambio frente al dólar se muestra primero. Debajo, las monedas de los precios de tus piezas."
+ "The currency of your country: its rate to the dollar is shown first. Below it, the currencies your parts have.": "La moneda de tu país: su tipo de cambio frente al dólar se muestra primero. Debajo, las monedas de los precios de tus piezas.",
+ "Located in": "Está en",
+ "Changed by": "Cambio"
 }

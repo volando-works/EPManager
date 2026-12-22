@@ -12,7 +12,7 @@
 {% if movements %}
 <div class="table-wrap">
 <table class="parts journal">
-  <thead><tr><th>{{ _("When") }}</th><th>{{ _("Part") }}</th><th>{{ _("Location") }}</th><th class="num">{{ _("Change") }}</th><th class="num">{{ _("Now") }}</th><th class="af-th">{{ _("Comment") }}
+  <thead><tr><th>{{ _("When") }}</th><th>{{ _("Part") }}</th><th>{{ _("Location") }}</th><th class="num">{{ _("Changed by") }}</th><th class="num">{{ _("Now") }}</th><th class="af-th">{{ _("Comment") }}
     <details class="af{% if chosen is not none %} on{% endif %}" data-autofilter>
       <summary class="af-btn" title="{{ _('Filter by comment') }}" aria-label="{{ _('Filter by comment') }}">{{ ui.icon("filter") }}</summary>
       <form class="af-pop" method="get" action="/movements">

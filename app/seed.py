@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from . import i18n
-from .models import AttributeDef, Category, Location, StockMovement
+from .models import AttributeDef, Category, Location, Part, Setting, StockMovement
 from .units import LEGACY_UNITS
 
 N, T, C, B = "number", "text", "choice", "bool"
@@ -411,6 +411,13 @@ def _upgrade(db: Session) -> None:
     for old, new in LEGACY_NOTES.items():
         db.execute(update(StockMovement).where(StockMovement.note == old).values(note=new))
     db.commit()
+    known = db.get(Setting, "search_languages")
+    langs = " ".join(sorted(i18n.LANGUAGES))
+    if known is None or known.value != langs:  # "used" is found by its word in every language: new languages, new words
+        from .domain.search.document import reindex_parts
+        reindex_parts(db, Part.condition != "")
+        db.merge(Setting(key="search_languages", value=langs))
+        db.commit()
     if units_changed:  # search text holds formatted values: rebuild it with the new unit symbols
         from .domain.search.document import reindex_parts
         reindex_parts(db)

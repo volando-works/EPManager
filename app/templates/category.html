@@ -78,7 +78,7 @@
     <select name="sort">
       <option value="">{{ _("by value") }}</option>
       {% for k, v in sorts.items() %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ _(v) }}</option>{% endfor %}
-      {% for a in cat.fields %}<option value="a_{{ a.key }}" {% if sort == 'a_' ~ a.key %}selected{% endif %}>{{ _("by: {field}", field=a.name|lower) }}</option>{% endfor %}
+      {% for a in cat.fields %}<option value="a_{{ a.key }}" {% if sort == 'a_' ~ a.key %}selected{% endif %}>{{ _("by: {field}", field=a.name|midline) }}</option>{% endfor %}
     </select>
   </label>
   <label class="check"><input type="checkbox" name="stock" value="1" {% if params.get('stock') == '1' %}checked{% endif %}> {{ _("in stock only") }}</label>

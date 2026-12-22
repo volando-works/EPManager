@@ -16,8 +16,8 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Callable
 
-# code -> name of the language in that language (shown in the switcher)
-LANGUAGES = {"en": "English", "uk": "Українська", "es": "Español"}
+# code -> name of the language in that language (shown in the switcher, in this order)
+LANGUAGES = {"en": "English", "es": "Español", "de": "Deutsch", "pl": "Polski", "tr": "Türkçe", "uk": "Українська"}
 SOURCE = "en"
 COOKIE = "ecm_lang"
 DEFAULT = os.environ.get("ECM_LANG", SOURCE).strip().lower()
@@ -47,7 +47,7 @@ def reset_lang(token) -> None:
 
 
 def plural_index(n: int, lang: str) -> int:
-    """Which plural form to use: English has 2 (1 item / 2 items), Ukrainian 3 (1 / 2–4 / 5+)."""
+    """Which plural form to use: English has 2 (1 item / 2 items), Ukrainian and Polish 3 (1 / 2–4 / 5+)."""
     n = abs(int(n))
     if lang == "uk":
         if n % 10 == 1 and n % 100 != 11:
@@ -55,7 +55,17 @@ def plural_index(n: int, lang: str) -> int:
         if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
             return 1
         return 2
+    if lang == "pl":  # unlike Ukrainian, 21, 31… take the last form: 21 plików
+        if n == 1:
+            return 0
+        return 1 if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else 2
     return 0 if n == 1 else 1
+
+
+def lower(text: str | None) -> str:
+    """Lower case for searching and comparing. Python turns the Turkish "İ" into "i" plus a separate dot, which
+    then matches nothing that people type; here it is a plain "i"."""
+    return (text or "").replace("İ", "i").lower()
 
 
 def gettext(message: str, lang: str | None = None, **values) -> str:
@@ -161,7 +171,7 @@ def js_catalog(lang: str | None = None) -> dict:
     return {m: catalog[m] for m in js_messages() if m in catalog}
 
 
-DATE_FORMATS = {"en": "%d %b %Y", "uk": "%d.%m.%Y", "es": "%d/%m/%Y"}
+DATE_FORMATS = {"en": "%d %b %Y", "uk": "%d.%m.%Y", "es": "%d/%m/%Y", "de": "%d.%m.%Y", "pl": "%d.%m.%Y", "tr": "%d.%m.%Y"}
 
 
 def date_format(lang: str | None = None) -> str:

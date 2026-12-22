@@ -2,6 +2,7 @@
 import re
 
 from ... import units
+from ...i18n import lower
 
 
 # Cyrillic letters that look like Latin ones (after lowercasing)
@@ -23,7 +24,7 @@ HAS_LAT = re.compile(r"[a-z]")
 
 
 def norm(s: str) -> str:
-    return (s or "").lower().replace("ё", "е").translate(LOOKALIKE)
+    return lower(s).replace("ё", "е").translate(LOOKALIKE)
 
 
 def compact(s: str) -> str:

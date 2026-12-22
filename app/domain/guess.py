@@ -19,6 +19,7 @@ from ..models import Category
 from .categories import category_tree, own_counts
 from .guess_rules import CODES, SMD_PACKAGES, SMD_SLUGS, THT_PACKAGES, THT_SLUGS, WORDS
 from .. import units
+from ..i18n import lower
 from .search.normalize import looks_like_value, unit_hint
 
 WORD_RE = re.compile(r"\w+", re.U)
@@ -75,14 +76,14 @@ def _first_unit(cat: Category) -> str | None:
 
 def guess_category(db: Session, text: str) -> Category | None:
     text = SPACED_UNIT.sub(r"\1\2", text or "")
-    words = [w for w in WORD_RE.findall((text or "").lower()) if w]
+    words = [w for w in WORD_RE.findall(lower(text)) if w]
     raw_words = (text or "").split()
     if not words:
         return None
     tree = category_tree(db)
     order = {c.id: i for i, (c, _depth) in enumerate(tree)}
     leaves = [c for c, _depth in tree if not c.children]
-    name_words = {c.id: WORD_RE.findall(c.name.lower()) for c, _depth in tree}
+    name_words = {c.id: WORD_RE.findall(lower(c.name)) for c, _depth in tree}
 
     # units: explicit (10kom, 50V) and by the value's prefix (4k7, 100n)
     units_strong, units_weak, values = [], [], []
@@ -101,7 +102,7 @@ def guess_category(db: Session, text: str) -> Category | None:
             elif CAP_PREFIX.match(body):
                 units_weak.append("F")
 
-    low = (text or "").lower()
+    low = lower(text)
     has_ohm = "Ω" in units_strong + units_weak
     magnitude = Counter()
     for unit, lo_, hi_, slug, bonus in MAGNITUDE:

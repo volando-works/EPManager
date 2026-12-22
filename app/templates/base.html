@@ -17,7 +17,7 @@ try {
 </script>
 {% set i18n_js = js_catalog() %}{% if i18n_js %}<script>window.ECM_I18N = {{ i18n_js|tojson }};</script>{% endif %}
 <title>{% block title %}{{ _("Dashboard") }}{% endblock %} · EPManager</title>
-<link rel="stylesheet" href="/static/style.css?v=119">
+<link rel="stylesheet" href="/static/style.css?v=121">
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=3">
 <link rel="icon" type="image/png" sizes="64x64" href="/static/favicon-64.png?v=3">
 </head>
@@ -49,14 +49,15 @@ try {
         {%- endfor %}
       </div>
     </details>
-    <details class="theme-pick lang-pick">
-      <summary class="side-link theme-pick-label">{{ ui.icon("language") }}<span class="theme-pick-text"><small>{{ _("Language") }}</small><b>{{ LANGUAGES[lang()] }}</b></span>{{ ui.icon("caret-down", "theme-caret") }}</summary>
-      <div class="lang-list">
+    <div class="lang-pick">
+      {{ ui.icon("language") }}<small aria-hidden="true">{{ _("Language") }}</small>
+      <select data-lang-pick aria-label="{{ _('Language') }}" autocomplete="off">
         {%- for code, name in LANGUAGES.items() %}
-        <a class="lang-opt{% if code == lang() %} on{% endif %}" href="/language/{{ code }}?next={{ here|urlencode }}" hreflang="{{ code }}" lang="{{ code }}"{% if code == lang() %} aria-current="true"{% endif %}>{{ name }}</a>
+        <option value="/language/{{ code }}?next={{ here|urlencode }}" lang="{{ code }}"{% if code == lang() %} selected{% endif %}>{{ name }}</option>
         {%- endfor %}
-      </div>
-    </details>
+      </select>
+      {{ ui.icon("caret-down", "theme-caret") }}
+    </div>
     <a class="side-link" href="/export/parts.csv">{{ ui.icon("download") }}<span>{{ _("Export data") }}</span></a>
     <a class="side-link{% if path == "/mcp-setup" %} on{% endif %}" href="/mcp-setup">{{ ui.icon("circuitry") }}<span>MCP</span></a>
   </div>
@@ -89,6 +90,6 @@ try {
   {% for kind, msg in flashes %}<div class="toast {{ kind }}" data-toast>{{ ui.icon("warning-circle" if kind == "err" else "check-circle") }}<span>{{ msg }}</span><button type="button" class="close" aria-label="{{ _('Close') }}">{{ ui.icon("x") }}</button></div>{% endfor %}
 </div>
 {% endif %}
-<script src="/static/app.js?v=41"></script>
+<script src="/static/app.js?v=45"></script>
 </body>
 </html>

@@ -163,9 +163,12 @@ def get_or_create_manufacturer(db: Session, name: str | None) -> Manufacturer | 
 
 COMMON_FIELDS = ("name", "mpn", "description", "quantity", "price", "currency",
                  "supplier_url", "notes", "condition", "country", "kicad_symbol", "kicad_footprint")
-# the condition can be given as a code or a word: "used", "second-hand", or the Spanish, Ukrainian and Russian words → used
+# the condition can be given as a code or a word: "used", "second-hand", or the Spanish, German, Polish, Turkish, Ukrainian and Russian words → used
 _CONDITION_WORDS = {"new": "new", "nuevo": "new", "nueva": "new", "usado": "used", "usada": "used",
-                    "de segunda mano": "used", "segunda mano": "used", "новий": "new", "нова": "new", "нове": "new", "новый": "new",
+                    "de segunda mano": "used", "segunda mano": "used",
+                    "neu": "new", "gebraucht": "used", "nowy": "new", "nowa": "new", "nowe": "new",
+                    "używany": "used", "używana": "used", "używane": "used", "uzywany": "used", "uzywana": "used", "yeni": "new", "kullanılmış": "used", "ikinci el": "used",
+                    "новий": "new", "нова": "new", "нове": "new", "новый": "new",
                     "used": "used", "second-hand": "used", "б/у": "used", "бу": "used", "б\\у": "used", "вживаний": "used", "вживана": "used",
                     "вживане": "used", "уживаний": "used", "секонд": "used"}
 

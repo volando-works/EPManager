@@ -4,6 +4,7 @@ import tempfile
 
 os.environ.setdefault("ECM_DATA_DIR", tempfile.mkdtemp())
 
+import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
@@ -59,7 +60,7 @@ def test_language_choice():
     assert i18n.pick_language("uk", "en-US") == "uk"  # the switcher wins
     assert i18n.pick_language(None, "uk-UA,uk;q=0.9,en;q=0.8") == "en"  # a page: the site's language, not the browser's
     assert i18n.pick_language(None, "uk-UA,uk;q=0.9,en;q=0.8", browser=True) == "uk"  # the API
-    assert i18n.pick_language(None, "de-DE,en;q=0.5,uk;q=0.9", browser=True) == "uk"  # by q
+    assert i18n.pick_language(None, "fr-FR,en;q=0.5,uk;q=0.9", browser=True) == "uk"  # by q
     assert i18n.pick_language("xx", "fr", browser=True) == "en"
     assert i18n.pick_language(None, "") == "en"
 
@@ -116,7 +117,7 @@ def test_switcher_sets_cookie_and_goes_back():
     assert "All categories" in guest.get("/catalog").text
     assert "ecm_lang" not in guest.get("/language/xx", follow_redirects=False).headers.get("set-cookie", "")
     page = guest.get("/c/resistors?stock=1").text  # the switcher links back to the same page
-    assert 'href="/language/uk?next=/c/resistors%3Fstock%3D1"' in page
+    assert '<option value="/language/uk?next=/c/resistors%3Fstock%3D1"' in page
 
 
 def test_api_errors_follow_accept_language():
@@ -233,3 +234,135 @@ def test_starter_data_in_spanish():
         opamps = db.scalar(select(Category.id).where(Category.slug == "opamps"))
         pkg = db.scalar(select(AttributeDef).where(AttributeDef.key == "package", AttributeDef.category_id == opamps))
         assert pkg.name == "Encapsulado" and pkg.choice_list[-1] == "Módulo" and "DIP-8" in pkg.choice_list
+
+
+def test_german():
+    assert i18n.pick_language(None, "de-AT,de;q=0.9", browser=True) == "de"
+    de = TestClient(app, cookies={"ecm_lang": "de"})
+    page = de.get("/").text
+    assert '<html lang="de"' in page and "Werkstattübersicht" in page and "Deutsch" in page
+    assert "Alle Kategorien" in de.get("/catalog").text
+    assert [i18n.ngettext("{n} file", "{n} files", n, "de") for n in (1, 2, 21)] == ["1 Datei", "2 Dateien", "21 Dateien"]
+    from app.domain.parts import _condition
+    assert (_condition("gebraucht"), _condition("neu")) == ("used", "new")
+    _guesses((("Elektrolytkondensator 100uF", "caps-electrolytic"), ("Potentiometer 10k", "pots"), ("Sicherung 1A", "fuses"),
+              ("Optokoppler PC817", "optocouplers"), ("Relais 5V", "relays"), ("Kippschalter", "switches"), ("Steckverbinder", "connectors"),
+              ("Temperatursensor", "sensors"), ("Brückengleichrichter", "bridges")))
+
+
+def test_polish():
+    assert i18n.pick_language(None, "pl-PL,pl;q=0.9", browser=True) == "pl"
+    pl = TestClient(app, cookies={"ecm_lang": "pl"})
+    page = pl.get("/").text
+    assert '<html lang="pl"' in page and "Przegląd warsztatu" in page and "Polski" in page
+    assert "Wszystkie kategorie" in pl.get("/catalog").text
+    forms = [i18n.ngettext("{n} file", "{n} files", n, "pl") for n in (0, 1, 2, 5, 12, 21, 22, 112)]
+    assert forms == ["0 plików", "1 plik", "2 pliki", "5 plików", "12 plików", "21 plików", "22 pliki", "112 plików"]
+    from app.domain.parts import _condition
+    assert (_condition("używany"), _condition("nowa")) == ("used", "new")
+    _guesses((("kondensator elektrolityczny 100uF", "caps-electrolytic"), ("potencjometr 10k", "pots"),
+              ("bezpiecznik 1A", "fuses"), ("transoptor PC817", "optocouplers"), ("przekaźnik 5V", "relays"),
+              ("mostek prostowniczy", "bridges"), ("dioda prostownicza", "diodes-rectifier"), ("potencjometr montażowy", "trimmers"),
+              ("rezonator ceramiczny", "crystals")))
+    _guesses((("cewka ekranowana 10uH", "inductors-tht"), ("dioda LED", "leds-tht")))
+
+
+def test_turkish():
+    assert i18n.pick_language(None, "tr-TR,tr;q=0.9", browser=True) == "tr"
+    tr = TestClient(app, cookies={"ecm_lang": "tr"})
+    page = tr.get("/").text
+    assert '<html lang="tr"' in page and "Atölyeye genel bakış" in page and "Türkçe" in page
+    assert "Tüm kategoriler" in tr.get("/catalog").text
+    assert [i18n.ngettext("{n} file", "{n} files", n, "tr") for n in (1, 5)] == ["1 dosya", "5 dosya"]  # no plural after a number
+    from app.domain.money import canonical_currency
+    from app.domain.parts import _condition
+    from app.domain.search.normalize import norm
+    assert (_condition("kullanılmış"), _condition("yeni")) == ("used", "new")
+    assert canonical_currency("₺") == canonical_currency("TL") == canonical_currency("try") == "TRY"
+    assert norm("İzole") == norm("izole") and i18n.lower("İŞ") == "iş"  # "İ" is one letter, not "i" with a separate dot
+    _guesses((("elektrolitik kondansatör 100uF", "caps-electrolytic"), ("potansiyometre 10k", "pots"), ("sigorta 1A", "fuses"),
+              ("optokuplör PC817", "optocouplers"), ("röle 5V", "relays"), ("köprü diyot", "bridges")))
+
+
+def test_ukrainian_is_last_in_the_list():
+    assert list(i18n.LANGUAGES)[0] == "en" and list(i18n.LANGUAGES)[-1] == "uk"
+
+
+def _guesses(cases):
+    from app.domain.guess import guess_category
+    with SessionLocal() as db:
+        for text, slug in cases:
+            got = guess_category(db, text)
+            assert got and got.slug == slug, (text, got and got.slug)
+
+
+@pytest.mark.parametrize("lang, path, storage", [
+    ("de", "Widerstände / Bedrahtet (THT)", "Lager"), ("pl", "Rezystory / Przewlekane (THT)", "Magazyn"),
+    ("tr", "Dirençler / Delik tipi (THT)", "Depo")])
+def test_starter_data_in_german_polish_turkish(lang, path, storage):
+    from app.models import AttributeDef, Category, Location
+    from app.seed import seed
+    with _fresh_db() as db:
+        seed(db, lang)
+        assert db.scalar(select(Category).where(Category.slug == "resistors-tht")).path == path
+        assert db.scalar(select(Location.name)) == storage
+        for a in db.scalars(select(AttributeDef)):  # two options must not become the same word
+            assert len(a.choice_list) == len(set(a.choice_list)), (a.key, a.choice_list)
+        seen = [(c.parent_id, c.name) for c in db.scalars(select(Category))]
+        assert len(seen) == len(set(seen))
+
+
+def test_usual_currency_of_the_language():
+    from app.domain.money import default_currency
+    with _fresh_db() as db:
+        for lang, cur in (("en", "$"), ("de", "€"), ("pl", "zł"), ("tr", "TRY")):
+            token = i18n.set_lang(lang)
+            try:
+                assert default_currency(db) == cur
+            finally:
+                i18n.reset_lang(token)
+
+
+def test_package_pictures_in_every_language():
+    """A package written in words ("Zylinder 2×6") has the same picture as the English one."""
+    from app.domain.packages import image_name
+    for lang in i18n.LANGUAGES:
+        assert image_name(i18n.gettext("Cylinder 2×6", lang), "xtal") == "xtal-2x6", lang
+        assert image_name(i18n.gettext("Cylinder 3×8", lang), "xtal") == "xtal-3x8", lang
+        assert image_name(i18n.gettext("Through-hole", lang), "tant") == "tant-tht", lang
+
+
+def test_names_in_the_middle_of_a_line():
+    from app.web.common import templates
+    midline = templates.env.filters["midline"]
+    for lang, want in (("en", "ceramic"), ("de", "Ceramic")):  # German nouns keep their capital
+        token = i18n.set_lang(lang)
+        try:
+            assert midline("Ceramic") == want
+        finally:
+            i18n.reset_lang(token)
+
+
+def test_new_languages_reach_the_search_text():
+    from app.models import Category, Part, Setting
+    from app.seed import seed
+    with _fresh_db() as db:
+        seed(db, "en")
+        cat = db.scalar(select(Category).where(Category.slug == "resistors-tht"))
+        db.add(Part(name="Old one", category=cat, condition="used", search_text=" old one used "))
+        db.merge(Setting(key="search_languages", value="en uk"))  # as left by an older version
+        db.commit()
+        seed(db, "en")
+        text = db.scalar(select(Part.search_text).where(Part.name == "Old one"))
+        assert " gebraucht " in text and " kullanılmış " in text and " używane " in text
+
+
+def test_field_names_do_not_repeat():
+    from app.models import Category
+    from app.seed import seed
+    for lang in i18n.LANGUAGES:
+        with _fresh_db() as db:
+            seed(db, lang)
+            for cat in db.scalars(select(Category)):
+                names = [a.name for a in cat.attributes]
+                assert len(names) == len(set(names)), (lang, cat.slug, names)
