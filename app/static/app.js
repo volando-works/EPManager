@@ -639,6 +639,9 @@ document.querySelectorAll("[data-autofilter]").forEach((af) => {
   });
 })();
 
+// Production: "used parts too" counts the list again at once
+document.querySelector("[data-build-used]")?.addEventListener("change", (e) => e.target.form.requestSubmit());
+
 // Suggestions while typing in the main search
 (() => {
   const form = document.querySelector("header .search");

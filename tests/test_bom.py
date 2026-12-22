@@ -238,3 +238,173 @@ def test_a_category_chooses_its_icon():
         assert db.get(Category, top_id).icon == ""  # only values from the picker are kept
     adm.post(f"/settings/categories/{child_id}/delete")
     adm.post(f"/settings/categories/{top_id}/delete")
+
+
+# ---------- choosing among several cards of the same part ----------
+
+@pytest.fixture
+def stock():
+    """add(slug, name, quantity, condition="new", **attrs) → the part's id; everything is deleted afterwards."""
+    made = []
+
+    def add(slug, name, quantity, condition="new", mpn="", **attrs):
+        r = c.post("/api/parts", json={"category": slug, "name": name, "quantity": quantity, "condition": condition,
+                                       "mpn": mpn, "attrs": attrs})
+        assert r.status_code < 300, r.text
+        made.append(r.json()["id"])
+        return made[-1]
+    yield add
+    for pid in made:
+        c.request("DELETE", f"/api/parts/{pid}")
+
+
+def planned(boards=1, used=False, **line):
+    line = bom.Line(**{"refs": ["R1"], "qty": 10, **line})
+    with SessionLocal() as db:
+        bom.plan(db, [line], boards, used)
+    return line
+
+
+AXIAL = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal"
+
+
+def test_new_ones_first_then_used_ones_if_allowed(stock):
+    china = stock("resistors-tht", "10k China", 5, resistance="13k7", power=0.25)
+    used = stock("resistors-tht", "10k China used", 3, "used", resistance="13k7", power=0.25)
+    ussr = stock("resistors-tht", "10k USSR", 5, resistance="13k7", power=0.25)
+    ln = planned(value="13.7k", footprint=AXIAL)
+    assert ln.takes == {china: 5, ussr: 5} and ln.short == 0
+    ln = planned(value="13.7k", footprint=AXIAL, qty=12)
+    assert ln.takes == {china: 5, ussr: 5} and ln.short == 2  # used ones are not taken by themselves
+    ln = planned(value="13.7k", footprint=AXIAL, qty=12, used=True)
+    assert ln.takes == {china: 5, ussr: 5, used: 2} and ln.short == 0
+    big = stock("resistors-tht", "10k full card", 20, resistance="13k7", power=0.25)
+    assert planned(value="13.7k", footprint=AXIAL).takes == {big: 10}  # one card rather than several
+    assert planned(value="13.7k", footprint=AXIAL, boards=3, qty=1).takes == {big: 3}
+
+
+def test_only_what_is_surely_the_same_part(stock):
+    low = stock("caps-ceramic", "22u 4V", 50, capacitance="33u", voltage=4, package="0603")
+    mid = stock("caps-ceramic", "22u 10V", 9, capacitance="33u", voltage=10, package="0603")
+    stock("caps-ceramic", "22u 1206", 50, capacitance="33u", voltage=50, package="1206")
+    ln = planned(refs=["C1"], value="33uF/6.3V/20%/X5R/C0603", footprint="OLIMEX_RLC-FP:C_0603_5MIL_DWS", qty=2)
+    assert ln.takes == {mid: 2} and low in {f.part_id for f in ln.offers}  # not enough volts: only offered
+    assert planned(refs=["C1"], value="33u", footprint="0603", qty=2).takes == {mid: 2}  # not said: the higher one
+    assert planned(refs=["R1"], value="33u", footprint="0603").part_id is None  # a resistor is not a capacitor
+    no_body = planned(refs=["C1"], value="33u")
+    assert no_body.part_id is None and len(no_body.offers) == 3 and all(f.why for f in no_body.offers)
+
+
+def test_leds_are_not_mixed(stock):
+    a = stock("leds-smd", "Yellow A", 3, color="Yellow", package="0603")
+    b = stock("leds-smd", "Yellow B", 2, color="Yellow", package="0603")
+    led = {"refs": ["D1"], "value": "LED/YELLOW/0603", "footprint": "LED_SMD:LED_0603_1608Metric"}
+    ln = planned(**led, qty=4)
+    assert ln.takes == {a: 3} and ln.short == 1 and {f.part_id for f in ln.fits} == {a, b}
+
+
+def test_markings(stock):
+    stock("diodes-schottky", "Schottky", 9, mpn="SS34", package="SMA")
+    ln = planned(refs=["D1"], value="1N5822/SS34/SMA", footprint="OLIMEX_Diodes-FP:SMA-KA", qty=2)
+    assert ln.part_id and ln.short == 0
+    x = stock("bjt", "BC307B", 9, mpn="BC307B", package="TO-92")
+    ln = planned(refs=["Q1"], value="BC307", qty=2)
+    assert ln.part_id is None and [f.part_id for f in ln.offers] == [x]  # similar is not the same
+    # the marking says 470 ohms, the value 475 (a real mistake in a real schematic)
+    y = stock("resistors-smd", "470R", 9, mpn="RMCF0402JT470R", resistance=470, package="0402")
+    ln = planned(value="475", mpn="RMCF0402JT470R", footprint="x:GSG-0402", qty=2)
+    assert ln.part_id is None and [f.part_id for f in ln.offers] == [y]
+
+
+def test_two_lines_share_one_stock(stock):
+    a = stock("resistors-smd", "13k7 A", 6, resistance="13k7", package="0603")
+    b = stock("resistors-smd", "13k7 B", 6, resistance="13k7", package="0603")
+    lines = [bom.Line(refs=["R1"], qty=5, value="13.7k", footprint=fp) for fp in ("R_0603_1608Metric", "R_0603_1608Metric_HandSolder")]
+    with SessionLocal() as db:
+        bom.plan(db, lines, 1)
+        assert bom.needs(lines) == {a: 5, b: 5}
+
+
+def fields(html):
+    """What the browser would send back."""
+    import html as h
+    import re
+    out = {}
+    for tag in re.findall(r"<input[^>]*>", html[html.index('name="n"') - 200:]):
+        a = {k: h.unescape(v) for k, v in re.findall(r'([\w-]+)="([^"]*)"', tag)}
+        if a.get("name") and (a.get("type") != "checkbox" or " checked" in tag):
+            out[a["name"]] = a.get("value", "")
+    return out
+
+
+def test_the_page_shares_a_line_among_cards(stock):
+    new = stock("resistors-smd", "Shared new", 9, resistance="13k7", package="0603")
+    used = stock("resistors-smd", "Shared used", 3, "used", resistance="13k7", package="0603")
+    csv_ = b"Reference,Value,Footprint,Qty\nR1-R10,13.7k,R_0603_1608Metric,10\n"
+    page = c.post("/build", files={"files": ("b.csv", csv_)}).text
+    assert "short by 1" in page and "There are used ones: 3 pcs" in page
+    page = c.post("/build/check", data={**fields(page), "used": "1"}).text
+    f = fields(page)
+    assert (f[f"l0_a{new}"], f[f"l0_a{used}"]) == ("9", "1") and "Take from stock<" in page
+    # typed by hand: kept, and only that is taken
+    f |= {f"l0_a{new}": "8", f"l0_a{used}": "2"}
+    f = fields(c.post("/build/check", data=f).text)
+    assert (f[f"l0_a{new}"], f[f"l0_a{used}"], f["l0_fixed"]) == ("8", "2", "1")
+    # another number of boards at the last moment: nothing is taken before the new numbers are seen
+    page = c.post("/build/take", data={**f, "boards": "2"}).text
+    assert "has changed: check the numbers" in page and qty({"id": new}) == 9
+    r = c.post("/build/take", data=f, follow_redirects=False)
+    assert r.headers["location"] == "/movements" and (qty({"id": new}), qty({"id": used})) == (1, 1)
+
+
+def test_boms_of_other_programs():
+    easyeda = 'ID\tName\tDesignator\tFootprint\tQuantity\tManufacturer Part\n"1"\t"10k"\t"R1,R2"\t"0805"\t"2"\t"?"\n'
+    line, = bom.read_files([("b.tsv", easyeda.encode("utf-16"))])
+    assert (line.refs, line.qty, line.value, line.footprint, line.mpn) == (["R1", "R2"], 2, "10k", "0805", "")
+    with SessionLocal() as db:
+        bom.match(db, [line])
+    assert line.part_id == R["id"]
+    old = ('"Id";"Designator";"Footprint";"Quantity";"Designation";\n1;"R1";"R_0402";1;"10k/R0402";\n'
+           '2;"R2";"R_0402";1;"NA(10k/R0402)";\n3;"FID1";"Fiducial1x3";1;"Fiducial";\n')
+    assert [ln.value for ln in bom.read_files([("b.csv", old.encode())])] == ["10k/R0402"]
+    title = "My board rev 2,,\n,,\nDesignator,Comment,Quantity\nR1,10k,1\n"
+    assert bom.read_files([("b.csv", title.encode())])[0].value == "10k"
+
+
+def test_not_fitted_field_and_a_chip_on_two_sheets():
+    head = "(kicad_sch (version 20250114) "
+    a = head + symbol("U8", value="TL074", unit=1, paths=("/root/a",)) + symbol("R1", extra='(property "DNP" "DNP")') + ")"
+    b = head + symbol("U8", value="TL074", unit=2, paths=("/root/b",)) + symbol("R2", extra='(property "DNP" "")') + ")"
+    assert {tuple(ln.refs): ln.qty for ln in bom.lines_from_schematics([a, b])} == {("U8",): 1, ("R2",): 1}
+
+
+def test_ways_to_write_a_value():
+    from app.domain.pick import line_spec
+    for ref, text, number in (("R1", "10 kOhm", 1e4), ("R1", "10 к", 1e4), ("R1", "4K7", 4700), ("R1", "10k 1/4W", 1e4),
+                              ("C1", "100 nF", 1e-7), ("C1", "100NF", 1e-7), ("C1", "4,7 мкФ", 4.7e-6),
+                              ("Y1", "16 MHz", 16e6), ("RSENSE1", "0.1R 1%", 0.1)):
+        spec = line_spec(text, "Resistor_SMD:R_1206_3216Metric" if ref[0] == "R" else "", "", [ref])
+        assert spec.number == pytest.approx(number), text
+
+
+def test_a_line_emptied_by_the_user_stays_empty():
+    f = fields(c.post("/build", files={"files": ("b.csv", b"Reference,Value,Footprint,Qty\nR1,10k,R_0805_2012Metric,1\n")}).text)
+    assert f["l0_part"].startswith(f"{R['id']} ")
+    for _again in range(2):
+        f = fields(c.post("/build/check", data={**f, "l0_part": ""}).text)
+        assert f["l0_part"] == ""
+    f = fields(c.post("/build/check", data={**f, "l0_part": f"{R['id']} · x"}).text)  # and can be set again
+    assert f["l0_part"].startswith(f"{R['id']} ")
+
+
+def test_a_long_list():
+    rows = "".join(f"R{i},{1000 + i},R_1210,1\n" for i in range(300))
+    f = fields(c.post("/build", files={"files": ("b.csv", ("Reference,Value,Footprint,Qty\n" + rows).encode())}).text)
+    r = c.post("/build/check", data=f)  # more than 1000 fields
+    assert r.status_code == 200 and fields(r.text)["n"] == "300"
+
+
+def test_the_package_must_be_known(stock):
+    x = stock("ics", "Timer", 5, mpn="NE555")
+    ln = planned(refs=["U1"], value="NE555", footprint="Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", qty=1)
+    assert ln.part_id is None and [f.part_id for f in ln.offers] == [x]  # it may be a DIP one

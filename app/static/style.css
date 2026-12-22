@@ -1213,6 +1213,16 @@ input[name=rate][readonly] { color: var(--muted); border-style: dashed; }
 .parts.build .refs { max-width: 180px; word-break: break-word; }
 .parts.build .qty-in { width: 84px; text-align: right; }
 .parts.build tr.skip td { opacity: .6; }
+.build-head .check { grid-column: 1 / -1; }
+.parts.build tr.empty td { opacity: 1; }
+.parts.build td:nth-child(2) { max-width: 220px; overflow-wrap: anywhere; }
+.picks { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.picks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .35rem 0 .35rem .6rem; border-left: 3px solid var(--accent); }
+.picks li.off { border-left-color: var(--line); }
+.picks small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.picks .doubt, .sub.doubt { color: var(--warn, var(--muted)); }
+.parts.build .picks .qty-in { width: 76px; }
+.tag-used { font-size: .75em; font-weight: 600; padding: .05rem .4rem; border: 1px solid var(--line); border-radius: 99px; }
 @media (max-width: 560px) { .build-head { grid-template-columns: 1fr; } }
 @media (max-width: 700px) {
   /* production: the references and the schematic part on top, the stock part across the row, then the numbers with their captions */

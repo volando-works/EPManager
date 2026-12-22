@@ -44,6 +44,9 @@
     <div class="build-head">
       <label>{{ _("Boards") }} <input type="number" name="boards" min="1" value="{{ boards }}" inputmode="numeric" required></label>
       <label class="wide">{{ _("Comment for the stock log") }} <input name="note" value="{{ note }}" maxlength="300" placeholder="{{ _('e.g. Power supply rev.2') }}"></label>
+      <input type="hidden" name="used_was" value="{{ 1 if allow_used else 0 }}">
+      {% if any_used %}<label class="check wide"><input type="checkbox" name="used" value="1" {% if allow_used %}checked{% endif %} data-build-used> {{ _("Use used parts too, when there are not enough new ones") }}</label>
+      {% elif allow_used %}<input type="hidden" name="used" value="1">{% endif %}
     </div>
   </section>
 
@@ -65,12 +68,15 @@
       <td class="sub">{% if ln.value or ln.footprint or ln.mpn %}<b>{{ ln.value }}</b>{% if ln.mpn and ln.mpn != ln.value %} · {{ ln.mpn }}{% endif %}
         {% if ln.footprint %}<div>{{ ln.footprint.split(":")[-1] }}</div>{% endif %}{% else %}{{ _("added by hand") }}{% endif %}</td>
       <td class="name">
+        <input type="hidden" name="l{{ i }}_was" value="{{ r.part.id if r.part else "-" }}"><input type="hidden" name="l{{ i }}_need" value="{{ r.need }}">
+        <input type="hidden" name="l{{ i }}_plan" value="{% if r.cards %}{% for x in r.cards %}{{ x.part.id }}:{{ x.take }},{% endfor %}{% else %}{% for id, n in ln.takes.items() %}{{ id }}:{{ n }},{% endfor %}{% endif %}">
+        {% if ln.fixed %}<input type="hidden" name="l{{ i }}_fixed" value="1">{% endif %}
         {% if not r.part and r.cands %}
         <select name="l{{ i }}_pick" aria-label="{{ _('Part from the stock') }}">
           <option value="">{{ _("— not from the stock —") }}</option>
-          {% for c in r.cands %}<option value="{{ c.id }}">{{ c.name }} · {{ _("{n} pcs", n=c.quantity) }}</option>{% endfor %}
+          {% for c in r.cands %}<option value="{{ c.part.id }}">{{ c.part.name }} · {{ _("{n} pcs", n=c.part.quantity) }}{% if c.part.condition == "used" %} · {{ c.part.condition_label }}{% endif %} · {{ c.why }}</option>{% endfor %}
         </select>
-        <div class="sub">{{ _("Several parts fit: choose one") }}</div>
+        <div class="sub">{{ _("Not sure which part this is: choose it") }}</div>
         {% else %}
         <input name="l{{ i }}_part" list="all-parts" value="{% if r.part %}{{ r.part.id }} · {{ r.part.name }}{% endif %}"
                placeholder="{{ _('— not from the stock —') }}" aria-label="{{ _('Part from the stock') }}">
@@ -78,10 +84,24 @@
           {% if ln.how == "epmanager" or ln.how == "library" %} · {{ _("from the EPManager library") }}{% elif ln.how == "mpn" %} · {{ _("found by the marking") }}{% elif ln.how == "value" %} · {{ _("found by the value and footprint") }}{% endif %}
           {% elif ln.value or ln.mpn %}{{ _("not found: choose a part, or leave empty if it is not from the stock") }}{% endif %}</div>
         {% endif %}
+        {% if r.cards %}
+        <ul class="picks" aria-label="{{ _("How many of each") }}">
+          {% for x in r.cards %}
+          <li class="{% if not x.take %}off{% endif %}">
+            <span><a href="/p/{{ x.part.id }}">{{ x.part.name }}</a>{% if x.part.condition == "used" %} <b class="tag-used">{{ x.part.condition_label }}</b>{% endif %}
+              <small>{{ _("in stock: {n}", n=x.part.quantity|num) }}{% if x.about %} · {{ x.about }}{% endif %}{% if x.part.location %} · {{ ui.place(x.part, link=false) }}{% endif %}</small>
+              {% if x.why %}<small class="doubt">{{ x.why }}</small>{% endif %}</span>
+            <input class="qty-in" type="number" min="0" max="{{ x.part.quantity }}" name="l{{ i }}_a{{ x.part.id }}" value="{{ x.take }}" inputmode="numeric" aria-label="{{ _("Take from “{name}”", name=x.part.name) }}">
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if r.used_spare and not allow_used %}<div class="sub doubt">{{ _("There are used ones: {n} pcs. Tick “Use used parts too”.", n=r.used_spare|num) }}</div>{% endif %}
+        {% if r.differ %}<div class="sub doubt">{{ _("The list does not say the voltage, power or current, and the cards differ in it: check that they suit.") }}</div>{% endif %}
       </td>
       <td class="num" data-cap="{{ _('Quantity') }}"><input class="qty-in" type="number" name="l{{ i }}_qty" min="0" value="{{ ln.qty }}" inputmode="numeric" aria-label="{{ _('Quantity') }}"></td>
       <td class="num" data-cap="{{ _('Needed') }}">{% if r.part %}{{ r.need|num }}{% else %}—{% endif %}</td>
-      <td class="num" data-cap="{{ _('In stock') }}">{% if r.part %}{{ r.part.quantity|num }}{% if r.short %}<div class="minus">{{ _("short by {n}", n=r.short|num) }}</div>{% endif %}{% else %}—{% endif %}</td>
+      <td class="num" data-cap="{{ _('In stock') }}">{% if r.part %}{{ r.stock|num }}{% if r.short %}<div class="minus">{{ _("short by {n}", n=r.short|num) }}</div>{% endif %}{% else %}—{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -115,7 +135,7 @@
   <section class="card">
     {% if want %}
     <p class="m0"><b>{{ ngettext("{n} part to take", "{n} parts to take", want|length) }}</b>{% if skipped %} · {{ ngettext("{n} line not from the stock", "{n} lines not from the stock", skipped) }}{% endif %}</p>
-    {% if short %}<p class="minus m0">{{ _("Short by {n} pcs: make fewer boards, or change the list", n=short.values()|sum|num) }}</p>{% endif %}
+    {% if short %}<p class="minus m0">{{ _("Short by {n} pcs: make fewer boards, or change the list", n=short|num) }}</p>{% endif %}
     {% else %}<p class="m0 muted">{{ _("No part from the stock yet.") }}</p>{% endif %}
     <div class="actions">
       <button class="btn">{{ _("Recalculate") }}</button>

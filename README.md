@@ -109,16 +109,19 @@ KiCad does not change the stock; for that, see Production.
 
 The Production page (admin, side menu) takes the parts of a board from stock for N boards:
 
-1. Upload the KiCad schematic (`.kicad_sch`; for a hierarchical one, all its files) or a BOM exported from KiCad
-   (`.csv`), or make a list by hand.
+1. Upload the KiCad schematic (`.kicad_sch`; for a hierarchical one, all its files) or a BOM as a table (`.csv`,
+   `.tsv` from KiCad, EasyEDA, Altium…), or make a list by hand.
 2. Check the list: which stock part each line is, how many the boards need, what is short. Parts placed from the
    EPManager library are found by their `EPManager` field; others by the marking (MPN), or by the value and the
-   footprint; several fitting ones are offered to choose from. DNP parts, parts not in the BOM and power symbols
+   footprint. If the same part is on several cards, the line is filled from all of them: new ones first, used ones
+   only if you tick it, one card rather than several, never mixing LEDs; you can change the pieces of each. What only
+   looks alike (another package, a lower voltage, a similar marking) is offered with the reason. DNP parts, parts not in the BOM and power symbols
    are left out; a sheet used twice counts twice.
 3. Set the number of boards and a comment, and press "Take from stock". All or nothing: if anything is short,
    nothing is taken. Every part goes to the stock log with the comment.
 
-An AI assistant can do the same through MCP (tools `check_parts_list` and `take_parts`). The code is in `app/domain/bom.py`.
+An AI assistant can do the same through MCP (tools `check_parts_list` and `take_parts`). The code is in `app/domain/bom.py`
+(reading the files, taking) and `app/domain/pick.py` (which cards fit, how many of each).
 
 ## API
 

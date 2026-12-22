@@ -284,8 +284,10 @@ LINE = {"type": "object", "properties": {
 @tool("check_parts_list", "Check a parts list against the stock",
       "For a board's parts list (from a KiCad BOM or said by the user): which stock parts they are, how many "
       "the boards need, and what is short. Lines without an id are found by mpn, or by value and footprint; "
-      "unclear ones come back with candidates. Changes nothing.",
-      {"lines": {"type": "array", "items": LINE, "minItems": 1}, "boards": {**INT, "minimum": 1, "default": 1}},
+      "unclear ones come back with candidates and the reason. A line may be filled from several cards of the same "
+      "part (see take): new ones first, used ones only with allow_used. Changes nothing.",
+      {"lines": {"type": "array", "items": LINE, "minItems": 1}, "boards": {**INT, "minimum": 1, "default": 1},
+       "allow_used": {"type": "boolean", "default": False, "description": "Take used parts when new ones are not enough: ask the user"}},
       ["lines"])
 def check_parts_list(db: Session, site: _Site, args: dict) -> dict:
     boards = max(1, int(args.get("boards") or 1))
@@ -296,18 +298,28 @@ def check_parts_list(db: Session, site: _Site, args: dict) -> dict:
     for line in lines:
         if line.part_id is not None and not P.get_part(db, line.part_id):
             line.part_id, line.how = None, ""
-    bom.match(db, lines)
-    want = bom.needs(lines, boards)
-    short = bom.shortages(db, want)
+    parts = bom.plan(db, lines, boards, bool(args.get("allow_used")))
+    want: dict[int, int] = {}
+    short: dict[int, int] = {}
+    for line in lines:
+        for pid, n in line.takes.items():
+            want[pid] = want.get(pid, 0) + n
+        if line.short:
+            short[line.part_id] = short.get(line.part_id, 0) + line.short
     out = []
     for line in lines:
         row = {"refs": ",".join(line.refs), "qty_per_board": line.qty, "value": line.value or None}
         if line.part_id is not None:
             row |= {"part": _brief(_part(db, line.part_id), site), "found_by": line.how or "id",
-                    "needed": line.qty * boards, "short_by": short.get(line.part_id, 0)}
+                    "needed": line.qty * boards, "short_by": line.short,
+                    "take": [{"id": pid, "name": parts[pid].name, "quantity": n, "condition": parts[pid].condition or None}
+                             for pid, n in line.takes.items()]}
+            if line.short:  # what else there is: used ones, and doubtful ones with the reason
+                row["also"] = [_brief(_part(db, f.part_id), site) | {"why_not": f.why or "used"} for f in line.fits + line.offers
+                               if f.part_id not in line.takes and parts[f.part_id].quantity > 0]
         else:
             row["part"] = None
-            row["candidates"] = [_brief(_part(db, c), site) for c in line.candidates]
+            row["candidates"] = [_brief(_part(db, f.part_id), site) | {"why_unsure": f.why} for f in line.offers]
         out.append(row)
     return {"boards": boards, "lines": out, "to_take": [{"id": k, "quantity": v} for k, v in want.items()],
             "short": [{"id": k, "short_by": v} for k, v in short.items()], "can_take": bool(want) and not short}

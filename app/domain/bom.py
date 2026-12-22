@@ -2,8 +2,8 @@
 
 A KiCad schematic (.kicad_sch) is the best source: every part placed from the EPManager library carries the
 "EPManager" field (the link to the part, with its id), and the file says which symbols are not in the BOM or
-not fitted (DNP). A BOM exported from KiCad (CSV) works too; it usually has no EPManager column, so its parts
-are found by the marking (MPN), or by the value and the footprint.
+not fitted (DNP). A BOM as a table (CSV from KiCad, EasyEDA, Altium) works too; it usually has no EPManager column,
+so its parts are found by the marking (MPN), or by the value and the footprint: see pick.py.
 
 Taking is all or nothing: if one part is short, nothing is taken."""
 import csv
@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .. import units
 from ..i18n import _
 from ..models import Part, StockMovement, now
 from .errors import ValidationError
-from .kicad import footprint_of, names, value_of
+from .kicad import names
 from .parts import check_quantity, load_parts
-from .search.normalize import compact, norm
+from .pick import Fit, equals, find, line_spec, part_spec, share
+from .search.normalize import norm
 
 MAX_LINES = 2000
 KIND_PRODUCTION = "production"  # the stock log marks what was taken for boards
@@ -37,7 +37,16 @@ class Line:
     part_id: int | None = None     # the EPManager part (None: not from stock)
     how: str = ""                  # how it was found: epmanager, library, mpn, value; "" = by hand or not found
     epm: str = ""                  # the EPManager field or the library name, as they came
-    candidates: list[int] = field(default_factory=list)  # parts that may be it, when nothing was sure
+    fits: list[Fit] = field(default_factory=list)    # cards that are this part for sure: taken from by themselves
+    offers: list[Fit] = field(default_factory=list)  # cards that may be it, with the reason of the doubt
+    takes: dict[int, int] = field(default_factory=dict)  # {part id: pieces for all the boards}, see plan()
+    fixed: bool = False            # the user typed the pieces of every card
+    short: int = 0                 # how many are missing for all the boards
+    shown: dict[int, int] = field(default_factory=dict)  # takes, as the page showed them to the user
+
+    @property
+    def candidates(self) -> list[int]:
+        return [] if self.part_id is not None else [f.part_id for f in self.offers]
 
 
 # ---------- reading a KiCad schematic ----------
@@ -81,9 +90,25 @@ def _flag(node: list, name: str) -> bool | None:
     return None if c is None or len(c) < 2 else c[1] == "yes"
 
 
+# "NA(10k/R0402)", "DNP": written in the value by those who do not use KiCad's own flag
+_NOT_FITTED = re.compile(r"\s*((NA|N/A|NS|NF)\s*([(/].*)?$|(DNP|DNI|DNF|not (fitted|mounted|populated)|do not (populate|place|fit))(?![A-Za-z0-9-]))", re.I)
+_NOT_A_PART = re.compile(r"fiducial|testpoint_pad|mounting_?hole|solder_?jumper", re.I)
+
+
+def _left_out(value: str, footprint: str) -> bool:
+    return bool(_NOT_FITTED.match(value or "") or _NOT_A_PART.search(footprint or "") or
+                re.match(r"fiducial|mounting_?hole", value or "", re.I))
+
+
+def _property(props: dict, key: str) -> str:
+    """A field of a symbol, under any of its usual names."""
+    low = {k.strip().lower(): v for k, v in props.items()}
+    return next((low[n].strip() for n in COLUMNS[key] if low.get(n, "").strip() not in ("", "~", "?", "-")), "")
+
+
 def parse_schematic(text: str) -> list[dict]:
-    """The fitted symbols of one sheet: [{ref, path, lib_id, value, footprint, mpn, epm}]. A symbol used on a
-    sheet that appears twice counts twice (its instances); the units of one chip (U1A, U1B) count once."""
+    """The fitted symbols of one sheet: [{ref, path, unit, value, footprint, mpn, epm}]. A symbol used on a
+    sheet that appears twice comes twice (its instances), and so do the units of one chip (U1A, U1B)."""
     root = _sexpr(text)
     if not root or root[0] != "kicad_sch":
         raise ValidationError(_("This is not a KiCad schematic"))
@@ -94,31 +119,42 @@ def parse_schematic(text: str) -> list[dict]:
         if _flag(sym, "in_bom") is False or _flag(sym, "dnp"):
             continue
         props = {c[1]: c[2] for c in sym if isinstance(c, list) and len(c) > 2 and c[0] == "property"}
+        if _left_out(props.get("Value", ""), props.get("Footprint", "")) or \
+                _property(props, "dnp").lower() not in ("", "0", "no", "false"):  # a field, as before KiCad 7
+            continue
         lib_id = _child(sym, "lib_id")[1]
         refs = []
         inst = _child(sym, "instances")
         project = next((c for c in inst[1:] if isinstance(c, list) and c and c[0] == "project"), None) if inst else None
         for p in (project or [])[2:]:
             if isinstance(p, list) and p and p[0] == "path" and _child(p, "reference"):
-                refs.append((p[1], _child(p, "reference")[1]))
+                refs.append((p[1], _child(p, "reference")[1], (_child(p, "unit") or ["", "1"])[1]))
         if not refs:
-            refs = [("", props.get("Reference", ""))]
+            refs = [("", props.get("Reference", ""), (_child(sym, "unit") or ["", "1"])[1])]
         epm = props.get("EPManager", "") or (lib_id if lib_id.startswith("EPManager:") else "")
-        for path, ref in refs:
+        for path, ref, unit in refs:
             if not ref or ref.startswith("#"):
                 continue  # power symbols and flags
-            out.append({"ref": ref, "path": path, "value": props.get("Value", ""),
-                        "footprint": props.get("Footprint", ""), "mpn": props.get("MPN", ""), "epm": epm})
+            out.append({"ref": ref, "path": path, "unit": unit, "value": props.get("Value", ""),
+                        "footprint": props.get("Footprint", ""), "mpn": _property(props, "mpn"), "epm": epm})
     return out
 
 
 def lines_from_schematics(texts: list[str]) -> list[Line]:
-    """Several sheets of one project (a hierarchical schematic): every instance once."""
+    """Several sheets of one project (a hierarchical schematic): every instance once, and one chip for all its
+    units, even when they are on different sheets."""
     seen, symbols = set(), []
+    units: dict[tuple, int] = {}
+    chips: dict[tuple, int] = {}
     for text in texts:
         for s in parse_schematic(text):
-            if (s["path"], s["ref"]) not in seen:
-                seen.add((s["path"], s["ref"]))
+            if (s["path"], s["ref"], s["unit"]) in seen:
+                continue
+            seen.add((s["path"], s["ref"], s["unit"]))
+            chip = (s["ref"], s["value"], s["footprint"], s["epm"])
+            units[chip, s["unit"]] = units.get((chip, s["unit"]), 0) + 1
+            if units[chip, s["unit"]] > chips.get(chip, 0):
+                chips[chip] = chips.get(chip, 0) + 1
                 symbols.append(s)
     return _group(symbols)
 
@@ -144,11 +180,12 @@ def _ref_order(ref: str):
 # ---------- reading a BOM exported from KiCad (CSV) ----------
 
 COLUMNS = {
-    "refs": ("reference", "references", "refs", "ref", "designator", "designators"),
-    "qty": ("qty", "quantity", "${quantity}", "count", "кількість"),
-    "value": ("value", "${value}", "номінал"),
-    "footprint": ("footprint", "${footprint}"),
-    "mpn": ("mpn", "part number", "manufacturer part number", "mfr part number"),
+    "refs": ("reference", "references", "refs", "ref", "designator", "designators", "reference designator", "refdes"),
+    "qty": ("qty", "quantity", "${quantity}", "count", "кількість", "qnty", "quantity per pcb"),
+    "value": ("value", "${value}", "номінал", "val", "designation", "comment", "name"),
+    "footprint": ("footprint", "${footprint}", "package", "case", "корпус"),
+    "mpn": ("mpn", "part number", "manufacturer part number", "mfr part number", "manufacturer part", "mfr. part #",
+            "manufacturer_part_number", "mfr_pn", "mfr part #", "manf#"),
     "epm": ("epmanager",),
     "dnp": ("dnp", "${dnp}", "do not populate"),
 }
@@ -173,10 +210,14 @@ def lines_from_csv(text: str) -> list[Line]:
     except csv.Error:
         dialect = csv.excel
     rows = list(csv.reader(io.StringIO(text), dialect))
-    if not rows:
+    if not any(c.strip() for row in rows for c in row):
         raise ValidationError(_("The file is empty"))
-    head = [h.strip().lower() for h in rows[0]]
-    col = {k: next((i for i, h in enumerate(head) if h in names_), None) for k, names_ in COLUMNS.items()}
+    # there may be a title above the table: the heading is the first row that names the references or the quantity
+    known = {*COLUMNS["refs"], *COLUMNS["qty"]}
+    top = next((i for i, row in enumerate(rows[:20]) if sum(bool(c.strip()) for c in row) > 1
+                and any(c.strip().lower() in known for c in row)), 0)
+    head, rows = [h.strip().lower() for h in rows[top]], rows[top:]
+    col = {k: next((head.index(n) for n in names_ if n in head), None) for k, names_ in COLUMNS.items()}
     if col["refs"] is None and col["qty"] is None:
         raise ValidationError(_("No Reference or Quantity column: this does not look like a BOM from KiCad"))
     if col["value"] is None and col["epm"] is None and col["mpn"] is None:
@@ -186,6 +227,9 @@ def lines_from_csv(text: str) -> list[Line]:
         get = lambda k: row[col[k]].strip() if col[k] is not None and col[k] < len(row) else ""  # noqa: E731
         if not any(c.strip() for c in row) or get("dnp").lower() not in ("", "0", "no", "false"):
             continue
+        if _left_out(get("value"), get("footprint")):
+            continue
+        mpn = "" if get("mpn") in ("?", "-", "~") else get("mpn")
         refs = [r for r in _expand(get("refs")) if not r.startswith("#")]
         if col["refs"] is not None and get("refs") and not refs:
             continue  # only power symbols
@@ -194,23 +238,31 @@ def lines_from_csv(text: str) -> list[Line]:
         if n <= 0:
             continue
         if col["qty"] is not None and len(refs) != n:  # grouped rows: keep them as they are
-            lines.append(Line(refs=refs, qty=n, value=get("value"), footprint=get("footprint"), mpn=get("mpn"),
+            lines.append(Line(refs=refs, qty=n, value=get("value"), footprint=get("footprint"), mpn=mpn,
                               epm=get("epm")))
             continue
         for r in refs or [""] * n:
             symbols.append({"ref": r, "path": "", "value": get("value"), "footprint": get("footprint"),
-                            "mpn": get("mpn"), "epm": get("epm")})
+                            "mpn": mpn, "epm": get("epm")})
     return _group(symbols) + lines
+
+
+def _decode(data: bytes) -> str:
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):  # EasyEDA and "Unicode text" of Excel
+        return data.decode("utf-16", errors="replace")
+    if b"\0" in data[:200]:
+        return data.decode("utf-16-le" if data[1:2] == b"\0" else "utf-16-be", errors="replace")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1251", errors="replace")  # a BOM saved by Excel
 
 
 def read_files(files: list[tuple[str, bytes]]) -> list[Line]:
     """Uploaded files: schematics of one project, or one BOM."""
     sch, bom = [], []
     for name, data in files:
-        try:
-            text = data.decode("utf-8")
-        except UnicodeDecodeError:
-            text = data.decode("cp1251", errors="replace")  # a BOM saved by Excel
+        text = _decode(data)
         (sch if name.lower().endswith(".kicad_sch") or text.lstrip().startswith("(kicad_sch") else bom).append(text)
     lines = (lines_from_schematics(sch) if sch else []) + [ln for t in bom for ln in lines_from_csv(t)]
     if not lines:
@@ -231,67 +283,85 @@ def _part_id_in(epm: str, by_name: dict[str, int]) -> tuple[int | None, str]:
     return None, ""
 
 
-def _same_value(a: str, b: str) -> bool:
-    if norm(a) == norm(b):
-        return True
-    try:
-        x, y = units.parse_value(a), units.parse_value(b)
-    except ValueError:
-        return False
-    return abs(x - y) <= max(abs(x), abs(y)) * 1e-9
+BY_THE_FILE = ("epmanager", "library", "mpn", "value")  # found by us, so other cards of the same part may be added
+BY_VALUE = ("mpn", "value")
+SKIP = "skip"  # the user emptied the line: it is not from the stock, do not find it again
 
 
-def _same_footprint(ours: str, theirs: str) -> bool:
-    """KiCad's full name, or the same without the library ("R_0805_2012Metric"), or its start ("R_0805")."""
-    if not ours or not theirs:
-        return False
-    if ours == theirs:
-        return True
-    a, b = ours.split(":")[-1].lower(), theirs.split(":")[-1].lower()
-    return a == b or a.startswith(b + "_")
-
-
-def match(db: Session, lines: list[Line]) -> list[Line]:
-    """Fills part_id (and how) where the part is known for sure, candidates where it is not."""
+def match(db: Session, lines: list[Line]) -> dict[int, Part]:
+    """Finds the parts of every line: fits (for sure) and offers. A part already set stays. Returns the parts."""
     parts = load_parts(db, list(db.scalars(select(Part.id))))
-    exists = {p.id for p in parts}
+    by_id, specs = {p.id: p for p in parts}, {p.id: part_spec(p) for p in parts}
     by_name = {n: pid for pid, n in names(db).items()}
-    by_mpn: dict[str, list[Part]] = {}
-    for p in parts:
-        if p.mpn:
-            by_mpn.setdefault(compact(norm(p.mpn)), []).append(p)
     for line in lines:
-        if line.part_id is not None:
+        line.fits, line.offers = [], []
+        if line.part_id is not None and line.part_id not in by_id:
+            line.part_id, line.how = None, ""  # deleted meanwhile
+        if line.how == SKIP and line.part_id is None:
             continue
-        pid, how = _part_id_in(line.epm, by_name)
-        if pid in exists:
-            line.part_id, line.how = pid, how
+        if line.part_id is None:
+            pid, how = _part_id_in(line.epm, by_name)
+            if pid in by_id:
+                line.part_id, line.how = pid, how
+        if line.part_id is not None and line.how not in BY_VALUE:
+            others = equals(by_id[line.part_id], parts, specs)
+            line.fits = [Fit(line.part_id, True)]
+            if line.how in BY_THE_FILE:
+                line.fits += others
+            else:
+                line.offers = others  # chosen by hand: the rest is only shown
             continue
-        same_mpn = by_mpn.get(compact(norm(line.mpn)), []) if line.mpn else []
-        if len(same_mpn) == 1:
-            line.part_id, line.how = same_mpn[0].id, "mpn"
-            continue
-        # the same value (10k = 10000), or the value is the part's marking (BC547B)
-        same = [p for p in (same_mpn or parts) if line.value and (
-            _same_value(value_of(p), line.value) or (p.mpn and compact(norm(p.mpn)) == compact(norm(line.value))))]
-        exact = [p for p in same if line.footprint and _same_footprint(footprint_of(p), line.footprint)]
-        if len(exact) == 1:
-            line.part_id, line.how = exact[0].id, "value"
-        else:
-            # a footprint written differently (TO-92, R_0805) must not hide the part: offered to choose from
-            in_stock_first = sorted(exact or same, key=lambda p: (p.quantity <= 0, p.name))
-            line.candidates = [p.id for p in in_stock_first[:8]]
-    return lines
+        line.part_id, line.how = None, ""
+        if line.value or line.mpn:
+            line.fits, line.offers = find(line_spec(line.value, line.footprint, line.mpn, line.refs), parts, specs)
+        if line.fits:
+            best = min(line.fits, key=lambda f: (f.rank, by_id[f.part_id].condition == "used",
+                                                 -by_id[f.part_id].quantity, f.part_id))
+            line.part_id = best.part_id
+            line.how = "mpn" if best.rank == 0 and line.mpn else "value"
+    return by_id
 
 
 # ---------- what it takes, and taking it ----------
 
-def needs(lines: list[Line], boards: int) -> dict[int, int]:
-    """{part id: pieces for all the boards}; one part may be on several lines."""
+def plan(db: Session, lines: list[Line], boards: int, allow_used: bool = False) -> dict[int, Part]:
+    """match(), then how many pieces every line takes of every card. The lines share one stock: what the user
+    typed goes first, then parts set by a link or by hand, then the lines with the least choice."""
+    parts = match(db, lines)
+    left = {pid: p.quantity for pid, p in parts.items()}
+
+    def turn(line):
+        return (not line.fixed, line.how in BY_VALUE, len(line.fits))
+    for line in sorted(lines, key=turn):
+        need = line.qty * boards
+        if line.fixed:
+            known = {f.part_id for f in line.fits + line.offers}
+            line.takes = {pid: n for pid, n in line.takes.items() if n > 0 and pid in known}
+        elif line.part_id is None:
+            line.takes = {}
+        else:
+            mix = not any("leds" in (c.slug for c in [parts[f.part_id].category, *parts[f.part_id].category.ancestors])
+                          for f in line.fits)
+            line.takes = share(need, line.fits, parts, left, allow_used,
+                               first=None if line.how in BY_VALUE else line.part_id, mix=mix)
+            if line.takes and line.how in BY_VALUE:
+                line.part_id = next(iter(line.takes))
+        for pid, n in line.takes.items():
+            left[pid] = left.get(pid, 0) - n
+        if line.part_id is None and line.takes:
+            line.part_id = next(iter(line.takes))
+        line.short = max(0, need - sum(line.takes.values())) if line.part_id is not None else 0
+    return parts
+
+
+def needs(lines: list[Line]) -> dict[int, int]:
+    """{part id: pieces} after plan(). What is missing is counted on the line's main card, so that taking fails."""
     out: dict[int, int] = {}
     for line in lines:
-        if line.part_id is not None and line.qty > 0:
-            out[line.part_id] = out.get(line.part_id, 0) + line.qty * boards
+        for pid, n in line.takes.items():
+            out[pid] = out.get(pid, 0) + n
+        if line.part_id is not None and line.short:
+            out[line.part_id] = out.get(line.part_id, 0) + line.short
     return out
 
 
@@ -358,6 +428,21 @@ def take_available(db: Session, want: dict[int, int], note: str) -> tuple[int, d
         db.rollback()
         raise ValidationError(_("Nothing was taken: none of these parts is in stock"))
     db.commit()
+    return taken, missing
+
+
+def take_planned(db: Session, lines: list[Line], note: str) -> tuple[int, dict[int, int]]:
+    """After plan(): takes the pieces it found, not more. Returns (how many parts, {part id: how many are missing})."""
+    want: dict[int, int] = {}
+    for line in lines:
+        for pid, n in line.takes.items():
+            want[pid] = want.get(pid, 0) + n
+    if not want and any(line.short for line in lines):
+        raise ValidationError(_("Nothing was taken: none of these parts is in stock"))
+    taken, missing = take_available(db, want, note)
+    for line in lines:
+        if line.short:
+            missing[line.part_id] = missing.get(line.part_id, 0) + line.short
     return taken, missing
 
 
