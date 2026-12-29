@@ -85,7 +85,6 @@
  "API and maintenance": "API ve bakım",
  "API reference": "API belgeleri",
  "Archive, schematic, firmware: any files, several at once": "Arşiv, şema, yazılım: her tür dosya, aynı anda birden fazla",
- "attach a datasheet from a link": "bağlantıdan datasheet eklemek",
  "Attach files": "Dosya ekle",
  "Audio": "Ses",
  "Audio 3.5": "Ses jakı 3,5",
@@ -485,7 +484,6 @@
  "Motor": "Motor",
  "Mounting": "Montaj",
  "Move": "Taşı",
- "move parts and create storage locations": "parçaları taşımak ve konum oluşturmak",
  "Move several": "Birkaçını taşı",
  "Multi-turn (3296)": "Çok turlu (3296)",
  "Multiplexer": "Çoklayıcı",
@@ -1169,5 +1167,10 @@
  "the marking is similar, not the same": "kod benzer ama aynı değil",
  "the marking is the same, but the value is different": "kod aynı ama değer farklı",
  "the package is different": "kılıf farklı",
- "{got}, but {need} is needed": "{got}, gereken: {need}"
+ "{got}, but {need} is needed": "{got}, gereken: {need}",
+ "Or a link to the photo": "Veya fotoğraf bağlantısı",
+ "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "Bağlantı bir resme değil, web sayfasına gidiyor. Resmin kendisini açıp adresini kopyalayın.",
+ "The part already has a photo: ask the user, and pass replace=true to replace it": "Parçanın zaten fotoğrafı var: kullanıcıya sorun ve değiştirmek için replace=true gönderin",
+ "move parts, create storage locations and change their descriptions": "parçaları taşımak, konum oluşturmak ve açıklamalarını değiştirmek",
+ "attach a datasheet or a photo from a link": "bağlantıdan datasheet veya fotoğraf eklemek"
 }

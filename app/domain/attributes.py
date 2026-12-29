@@ -5,7 +5,7 @@ from ..models import AttributeDef, Category
 from .errors import ValidationError
 
 KINDS = ("number", "text", "choice", "bool")
-YES_WORDS = ("1", "true", "on", "yes", "y", "+", "так", "sí", "ja", "tak", "evet")
+YES_WORDS = ("1", "true", "on", "yes", "y", "+", "так", "sí", "ja", "tak", "evet", "oui", "sim", "ano")
 
 
 def normalize_attr(adef: AttributeDef, raw):
@@ -14,7 +14,7 @@ def normalize_attr(adef: AttributeDef, raw):
         return None
     if adef.kind == "number":
         try:
-            return units.parse_value(raw)
+            return units.parse_value(raw, adef.unit)
         except ValueError:
             raise ValidationError(_("{field}: cannot understand the value “{value}” (examples: 4k7, 100n, 0.25, 1/4)",
                                     field=adef.name, value=raw))

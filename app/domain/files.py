@@ -30,6 +30,9 @@ def _store_photo(data: bytes, name: str) -> str:
     try:
         img = Image.open(io.BytesIO(data))
         img = ImageOps.exif_transpose(img)
+        if img.has_transparency_data:  # on white: without it the transparent parts would turn black
+            img = img.convert("RGBA")
+            img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
         img = img.convert("RGB")  # this is where Pillow really decodes the file, so broken images fail here
     except Exception:
         raise ValidationError(_("This does not look like an image, or the file is damaged (JPG, PNG, WEBP, GIF are supported)"))
@@ -143,14 +146,20 @@ class _PublicOnly(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def download_url(url: str) -> tuple[bytes, str]:
-    """Downloads a file (e.g. a datasheet) from a link. Returns (bytes, file name)."""
+def download_photo(url: str) -> bytes:
+    """A photo from a link; whether it is an image at all is checked when it is saved."""
+    return download_url(url, image=True)[0]
+
+
+def download_url(url: str, image: bool = False) -> tuple[bytes, str]:
+    """Downloads a file (a datasheet, or a photo: image=True) from a link. Returns (bytes, file name)."""
+    url = urllib.parse.quote(url.strip(), safe="%/:=&?~#+!$,;'@()*[]")  # copied with spaces or letters like "ї"
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise ValidationError(_("An http:// or https:// link is needed"))
     if not _public_host(url):
         raise ValidationError(_("The link leads to an address in a local network: only links on the internet can be downloaded"))
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (EPManager datasheet fetch)"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (EPManager file fetch)"})
     limit = MAX_UPLOAD_MB * 1024 * 1024
     opener = urllib.request.build_opener(_PublicOnly)
     try:
@@ -166,6 +175,8 @@ def download_url(url: str) -> tuple[bytes, str]:
         raise ValidationError(_("The file is larger than {mb} MB", mb=MAX_UPLOAD_MB))
     m = re.search(r'filename\*?=(?:UTF-8\'\')?"?([^";]+)"?', cd)
     name = urllib.parse.unquote(m.group(1)) if m else Path(urllib.parse.unquote(parsed.path)).name
+    if image and "text/html" in ctype:
+        raise ValidationError(_("The link leads to a web page, not a picture. Open the picture itself and copy its address."))
     if "text/html" in ctype and data[:4] != b"%PDF":
         raise ValidationError(_("The link leads to a web page, not a file. A direct link to a PDF is needed."))
     if not name:

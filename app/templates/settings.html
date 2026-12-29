@@ -126,7 +126,7 @@
     <div class="card-head"><h2>{{ ui.icon("shield") }} {{ _("Admin password") }}</h2></div>
     <form method="post" action="/settings/password" class="card-body compact">
       <label class="wide">{{ _("Current password") }} <input type="password" name="old" required autocomplete="current-password"></label>
-      <label>{{ _("New") }} <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
+      <label>{{ _("New password") }} <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
       <label>{{ _("Once more") }} <input type="password" name="new2" required minlength="6" autocomplete="new-password"></label>
       <div class="actions wide"><button class="btn">{{ _("Change password") }}</button></div>
     </form>

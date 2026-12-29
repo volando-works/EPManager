@@ -30,7 +30,8 @@ a second card. create_part refuses a likely duplicate and shows it; pass allow_d
 it is a different part.
 - For a new part pick the most specific category (list_categories, or guess_category from the name) and fill its \
 fields by the keys from get_category. Values may be written as people write them: 4k7, 100n, 2u2, 1/4, 0805.
-- Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks.
+- Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks. \
+update_location changes the description (what is kept there): it replaces the whole text, so keep what should stay.
 - From a photo of a part, read the marking and fill what you can; say what you could not read.
 - For production (a board, N boards, or "take these parts"): check_parts_list first, show the user what will be
   taken and what is short, and call take_parts only after they agree. It takes everything or nothing.
@@ -51,7 +52,7 @@ class Tool:
         return {"name": self.name, "title": self.title, "description": self.description,
                 "inputSchema": {"type": "object", "properties": self.properties, "required": list(self.required)},
                 "annotations": {"title": self.title, "readOnlyHint": self.read_only, "destructiveHint": False,
-                                "openWorldHint": self.name == "add_datasheet"}}
+                                "openWorldHint": self.name in ("add_datasheet", "add_photo")}}
 
 
 TOOLS: dict[str, Tool] = {}
@@ -71,8 +72,18 @@ class _Site:
         self.base_url = url.rstrip("/") + "/"
 
 
+_int = P.whole_number  # 2.7 pieces or part 1.5 is a mistake to tell about, not 2 and 1
+
+
+def _count(v) -> int:
+    n = _int(v)
+    if n < 1:
+        raise ValueError("a quantity must be 1 or more")
+    return n
+
+
 def _part(db: Session, part_id) -> Part:
-    p = P.get_part(db, int(part_id), full=True)
+    p = P.get_part(db, _int(part_id), full=True)
     if not p:
         raise ValidationError(_("Part not found"))
     return p
@@ -146,7 +157,7 @@ def search(db: Session, site: _Site, args: dict) -> dict:
     if found:
         order = {p.id: i for i, p in enumerate(found["exact"])}
         parts.sort(key=lambda p: order.get(p.id, 0))
-    limit = max(1, min(int(args.get("limit") or 30), 200))
+    limit = max(1, min(_int(args.get("limit") or 30), 200))
     out = {"count": len(parts), "items": [_brief(p, site) for p in parts[:limit]]}
     if found:
         if found["similar"]:
@@ -230,7 +241,7 @@ def update_part(db: Session, site: _Site, args: dict) -> dict:
 @tool("adjust_stock", "Add or take pieces", "Add (+100) or take (-3) pieces, with a note for the stock log "
       "('for the power supply').", {"id": INT, "delta": INT, "note": S}, ["id", "delta"], read_only=False)
 def adjust_stock(db: Session, site: _Site, args: dict) -> dict:
-    p = P.adjust_quantity(db, _part(db, args["id"]), int(args["delta"]), str(args.get("note") or ""))
+    p = P.adjust_quantity(db, _part(db, args["id"]), _int(args["delta"]), str(args.get("note") or ""))
     return _brief(p, site)
 
 
@@ -238,7 +249,7 @@ def adjust_stock(db: Session, site: _Site, args: dict) -> dict:
       {"id": INT, "quantity": {**INT, "minimum": 0}, "note": S}, ["id", "quantity"], read_only=False)
 def set_stock(db: Session, site: _Site, args: dict) -> dict:
     p = _part(db, args["id"])
-    diff = P.set_quantity(db, p, int(args["quantity"]), str(args.get("note") or ""))
+    diff = P.set_quantity(db, p, _int(args["quantity"]), str(args.get("note") or ""))
     return {**_brief(p, site), "difference": diff}
 
 
@@ -247,7 +258,7 @@ def set_stock(db: Session, site: _Site, args: dict) -> dict:
       ["ids", "location"], read_only=False)
 def move_parts(db: Session, site: _Site, args: dict) -> dict:
     loc = L.resolve_location(db, args.get("location"))
-    n = P.move_parts(db, [int(i) for i in args["ids"]], loc)
+    n = P.move_parts(db, [_int(i) for i in args["ids"]], loc)
     return {"moved": n, "location": loc.path if loc else None}
 
 
@@ -258,6 +269,32 @@ def create_location(db: Session, site: _Site, args: dict) -> dict:
     parent = L.resolve_location(db, args.get("parent"))
     loc = L.save_location(db, None, str(args["name"]), parent, str(args.get("description") or ""))
     return {"id": loc.id, "path": loc.path}
+
+
+@tool("update_location", "Change a location's description",
+      "Replace the description of a storage location (list_locations shows the current one). An empty text clears it. "
+      "Its name and place in the tree are changed only on the site.",
+      {"location": {"type": ["string", "integer"], "description": "Location path or id"}, "description": S},
+      ["location"], read_only=False)
+def update_location(db: Session, site: _Site, args: dict) -> dict:
+    loc = L.resolve_location(db, args["location"])
+    if "description" not in args or args["description"] is None:
+        raise ValidationError("Missing: description")
+    before = loc.description or ""
+    loc = L.save_location(db, loc, loc.name, loc.parent, str(args["description"]).strip())
+    return {"id": loc.id, "path": loc.path, "description": loc.description, "previous_description": before}
+
+
+@tool("add_photo", "Set a part's photo", "Download a picture (a direct link to a JPG, PNG, WEBP or GIF, not to a web "
+      "page) and make it the part's photo. If the part has a photo already, ask the user and pass replace=true: "
+      "the old one is gone for good.",
+      {"id": INT, "url": S, "replace": {"type": "boolean", "default": False}}, ["id", "url"], read_only=False)
+def add_photo(db: Session, site: _Site, args: dict) -> dict:
+    p = _part(db, args["id"])
+    if p.photo and args.get("replace") is not True:
+        raise ValidationError(_("The part already has a photo: ask the user, and pass replace=true to replace it"))
+    files.save_photo(db, p, files.download_photo(str(args["url"])))
+    return {"id": p.id, "name": p.name, "photo_url": part_out(p, site)["photo_url"]}
 
 
 @tool("add_datasheet", "Attach a datasheet", "Download a file (a direct link to a PDF) and attach it to a part.",
@@ -290,13 +327,15 @@ LINE = {"type": "object", "properties": {
        "allow_used": {"type": "boolean", "default": False, "description": "Take used parts when new ones are not enough: ask the user"}},
       ["lines"])
 def check_parts_list(db: Session, site: _Site, args: dict) -> dict:
-    boards = max(1, int(args.get("boards") or 1))
-    lines = [bom.Line(refs=bom._expand(str(x.get("refs") or "")), qty=int(x["qty"]), value=str(x.get("value") or ""),
+    boards = max(1, _int(args.get("boards") or 1))
+    lines = [bom.Line(refs=bom._expand(str(x.get("refs") or "")), qty=_count(x["qty"]), value=str(x.get("value") or ""),
                       footprint=str(x.get("footprint") or ""), mpn=str(x.get("mpn") or ""),
-                      part_id=int(x["id"]) if x.get("id") not in (None, "") else None,
+                      part_id=_int(x["id"]) if x.get("id") not in (None, "") else None,
                       how="id" if x.get("id") not in (None, "") else "") for x in args["lines"]]
     for line in lines:
         if line.part_id is not None and not P.get_part(db, line.part_id):
+            if not line.value and not line.mpn:  # nothing else to find it by
+                raise ValidationError(_("Part not found") + f": {line.part_id}")
             line.part_id, line.how = None, ""
     parts = bom.plan(db, lines, boards, bool(args.get("allow_used")))
     want: dict[int, int] = {}
@@ -335,7 +374,8 @@ def check_parts_list(db: Session, site: _Site, args: dict) -> dict:
 def take_parts(db: Session, site: _Site, args: dict) -> dict:
     want: dict[int, int] = {}
     for item in args["items"]:
-        want[int(item["id"])] = want.get(int(item["id"]), 0) + int(item["quantity"])
+        pid = _int(item["id"])
+        want[pid] = want.get(pid, 0) + _count(item["quantity"])
     n = bom.take(db, want, str(args.get("note") or ""))
     return {"taken": n, "parts": [_brief(p, site) for p in P.load_parts(db, list(want))]}
 
@@ -354,11 +394,18 @@ def call(name: str, args: dict, site_url: str) -> dict:
         return _text("Missing: " + ", ".join(missing), True)
     with SessionLocal() as db:
         try:
+            P.low_stock_limit(db)  # this may be a process of its own: the limit is changed in the site's one
             out = t.fn(db, _Site(site_url), args)
         except ValidationError as e:
             db.rollback()
             return _text(str(e), True)
-        except (TypeError, ValueError, OverflowError) as e:
+        except KeyError as e:
+            db.rollback()
+            return _text(f"Missing: {e.args[0]}" if e.args else "Bad arguments", True)
+        except (AttributeError, TypeError, ValueError, OverflowError) as e:
+            if isinstance(e, AttributeError):  # text where an object should be; but it may be our own mistake too
+                log.exception("MCP tool %s failed", name)
+            db.rollback()
             db.rollback()
             return _text(f"Bad arguments: {e}", True)
         except Exception:

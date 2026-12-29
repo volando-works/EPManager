@@ -135,13 +135,19 @@ def api_part_delete(part_id: int, request: Request, db: Session = Depends(get_db
     return {"deleted": part_id}
 
 
-@router.post("/parts/{part_id}/photo", summary="Upload a photo (multipart: file)")
-async def api_part_photo(part_id: int, request: Request, file: UploadFile = File(...),
-                         db: Session = Depends(get_db)):
+@router.post("/parts/{part_id}/photo", summary="Set the photo: a file (multipart: file) or a link (url)")
+async def api_part_photo(part_id: int, request: Request, file: UploadFile | None = File(None),
+                         url: str = Form(""), db: Session = Depends(get_db)):
     require_api_write(request)
     p = part_or_404(db, part_id)
     try:
-        await run_in_threadpool(files.save_photo, db, p, await file.read())
+        if file is not None and file.filename:
+            data = await file.read()
+        elif url.strip():
+            data = await run_in_threadpool(files.download_photo, url)
+        else:
+            raise ValidationError(_("Either file or url is needed"))
+        await run_in_threadpool(files.save_photo, db, p, data)
     except ValidationError as e:
         bad(e)
     return part_out(p, request)

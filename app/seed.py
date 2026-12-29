@@ -394,6 +394,9 @@ def _add(db: Session, node: dict, parent: Category | None, sort: int, lang: str)
         _add(db, child, c, j * 10, lang)
 
 
+SEARCH_FORMAT = "2"  # how values are written in the search text ("11.0592 MHz" in full): a new number rebuilds it
+
+
 def _upgrade(db: Session) -> None:
     """Bring a database made by an older version up to date."""
     for (slug, key), (new, old) in slot_upgrades().items():
@@ -411,6 +414,9 @@ def _upgrade(db: Session) -> None:
     for old, new in LEGACY_NOTES.items():
         db.execute(update(StockMovement).where(StockMovement.note == old).values(note=new))
     db.commit()
+    if not (made := db.get(Setting, "search_format")) or made.value != SEARCH_FORMAT:
+        units_changed = True
+        db.merge(Setting(key="search_format", value=SEARCH_FORMAT))
     known = db.get(Setting, "search_languages")
     langs = " ".join(sorted(i18n.LANGUAGES))
     if known is None or known.value != langs:  # "used" is found by its word in every language: new languages, new words

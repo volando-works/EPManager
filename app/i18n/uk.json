@@ -85,7 +85,6 @@
  "API and maintenance": "API і службове",
  "API reference": "Документація API",
  "Archive, schematic, firmware: any files, several at once": "Архів, схема, прошивка — будь-які, можна кілька",
- "attach a datasheet from a link": "прикріпити даташит за посиланням",
  "Attach files": "Вкласти файли",
  "Audio": "Аудіо",
  "Audio 3.5": "Audio 3.5",
@@ -487,7 +486,6 @@
  "Motor": "Двигун",
  "Mounting": "Монтаж",
  "Move": "Перемістити",
- "move parts and create storage locations": "переносити деталі й створювати місця зберігання",
  "Move several": "Перемістити кілька",
  "Multi-turn (3296)": "Багатообертовий (3296)",
  "Multiplexer": "Мультиплексор",
@@ -1184,5 +1182,10 @@
  "the marking is similar, not the same": "маркування схоже, але не те саме",
  "the marking is the same, but the value is different": "маркування те саме, але номінал інший",
  "the package is different": "інший корпус",
- "{got}, but {need} is needed": "{got}, а треба {need}"
+ "{got}, but {need} is needed": "{got}, а треба {need}",
+ "Or a link to the photo": "Або посилання на фото",
+ "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "За посиланням веб-сторінка, а не зображення. Відкрийте саме зображення й скопіюйте його адресу.",
+ "The part already has a photo: ask the user, and pass replace=true to replace it": "У деталі вже є фото: запитайте користувача й передайте replace=true, щоб замінити його",
+ "move parts, create storage locations and change their descriptions": "переносити деталі, створювати місця зберігання й змінювати їхній опис",
+ "attach a datasheet or a photo from a link": "додати даташит або фото за посиланням"
 }

@@ -101,6 +101,8 @@
         <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen files') }}">{{ ui.icon("x") }}</button>
       </div>
       </div>
+      <label class="wide">{{ _("Or a link to the photo") }}
+        <span class="input-ic">{{ ui.icon("link") }}<input type="url" name="photo_url" value="{{ v.photo_url or '' }}" placeholder="https://…/photo.jpg"></span></label>
       <label class="wide">{{ _("Or a link to the datasheet") }}
         <span class="input-ic">{{ ui.icon("link") }}<input type="url" name="datasheet_url" value="{{ v.datasheet_url or '' }}" placeholder="https://…/datasheet.pdf"></span></label>
     </div>

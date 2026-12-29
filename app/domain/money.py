@@ -22,12 +22,14 @@ CURRENCIES = {
     "€": ("eur", "євро", "euro", "euros"),
     "£": ("gbp", "фунт", "фунти", "фунтів", "pound", "pounds", "libra", "libras"),
     "zł": ("pln", "zl", "złoty", "złote", "złotych", "злотий", "злоті", "злотих"),
+    "CZK": ("kč", "kc", "koruna", "koruny", "korun"),
+    "BRL": ("r$", "real", "reais"),
     "TRY": ("₺", "tl", "lira", "türk lirası"),
     "¥": ("cny", "rmb", "юань", "юані", "юанів"),
 }
 _ALIASES = {alias: symbol for symbol, aliases in CURRENCIES.items() for alias in (*aliases, symbol)}
 MAX_PRICE = 10**9  # per piece; a typing mistake beyond that would spoil the total
-_USUAL = {"uk": "грн", "es": "€", "de": "€", "pl": "zł", "tr": "TRY"}  # interface language -> the currency most likely used with it
+_USUAL = {"uk": "грн", "es": "€", "de": "€", "fr": "€", "pt": "BRL", "pl": "zł", "cs": "CZK", "tr": "TRY"}  # interface language -> the currency most likely used with it
 _DEFAULT, _RATES, _AUTO, _LOCAL = "currency", "currency_rates", "currency_rates_auto", "currency_local"
 
 
@@ -160,7 +162,7 @@ def convert(db: Session, value: float | None, currency: str, to: str) -> float |
 
 
 BASE = "$"  # every rate is shown and typed as "1 $ = so many of the currency"
-POPULAR = ("$", "€", "£", "грн", "zł", "¥", "CHF", "JPY", "CAD", "AUD", "CZK", "SEK", "NOK", "DKK", "HUF", "RON", "TRY", "INR")
+POPULAR = ("$", "€", "£", "грн", "zł", "¥", "CHF", "JPY", "CAD", "AUD", "CZK", "SEK", "NOK", "DKK", "HUF", "RON", "TRY", "BRL", "INR")
 
 
 def local_currency(db: Session) -> str:

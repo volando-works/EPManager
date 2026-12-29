@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Callable
 
 # code -> name of the language in that language (shown in the switcher, in this order)
-LANGUAGES = {"en": "English", "es": "Español", "de": "Deutsch", "pl": "Polski", "tr": "Türkçe", "uk": "Українська"}
+LANGUAGES = {"en": "English", "es": "Español", "de": "Deutsch", "fr": "Français", "pt": "Português (Brasil)",
+             "pl": "Polski", "cs": "Čeština", "tr": "Türkçe", "uk": "Українська"}
 SOURCE = "en"
 COOKIE = "ecm_lang"
 DEFAULT = os.environ.get("ECM_LANG", SOURCE).strip().lower()
@@ -47,7 +48,7 @@ def reset_lang(token) -> None:
 
 
 def plural_index(n: int, lang: str) -> int:
-    """Which plural form to use: English has 2 (1 item / 2 items), Ukrainian and Polish 3 (1 / 2–4 / 5+)."""
+    """Which plural form to use: English has 2 (1 item / 2 items), Ukrainian, Polish and Czech 3 (1 / 2–4 / 5+)."""
     n = abs(int(n))
     if lang == "uk":
         if n % 10 == 1 and n % 100 != 11:
@@ -59,6 +60,10 @@ def plural_index(n: int, lang: str) -> int:
         if n == 1:
             return 0
         return 1 if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else 2
+    if lang == "cs":  # Czech looks at the whole number: 2–4, but 22 is as 5
+        return 0 if n == 1 else 1 if 2 <= n <= 4 else 2
+    if lang == "fr":  # 0 is singular too: 0 fichier
+        return 0 if n < 2 else 1
     return 0 if n == 1 else 1
 
 
@@ -171,7 +176,8 @@ def js_catalog(lang: str | None = None) -> dict:
     return {m: catalog[m] for m in js_messages() if m in catalog}
 
 
-DATE_FORMATS = {"en": "%d %b %Y", "uk": "%d.%m.%Y", "es": "%d/%m/%Y", "de": "%d.%m.%Y", "pl": "%d.%m.%Y", "tr": "%d.%m.%Y"}
+DATE_FORMATS = {"en": "%d %b %Y", "uk": "%d.%m.%Y", "es": "%d/%m/%Y", "de": "%d.%m.%Y", "fr": "%d/%m/%Y",
+                "pt": "%d/%m/%Y", "pl": "%d.%m.%Y", "cs": "%d.%m.%Y", "tr": "%d.%m.%Y"}
 
 
 def date_format(lang: str | None = None) -> str:

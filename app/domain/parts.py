@@ -4,10 +4,10 @@ import re
 from sqlalchemy import false, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
-from ..i18n import N_, _, gettext
+from ..i18n import N_, _, gettext, lower
 from ..models import Category, Location, Manufacturer, Part, StockMovement, now
 from .attributes import normalize_attrs
-from .categories import get_category
+from .categories import convert_value, get_category
 from .errors import ValidationError
 from .files import cleanup_files
 from .locations import resolve_location
@@ -163,18 +163,21 @@ def get_or_create_manufacturer(db: Session, name: str | None) -> Manufacturer | 
 
 COMMON_FIELDS = ("name", "mpn", "description", "quantity", "price", "currency",
                  "supplier_url", "notes", "condition", "country", "kicad_symbol", "kicad_footprint")
-# the condition can be given as a code or a word: "used", "second-hand", or the Spanish, German, Polish, Turkish, Ukrainian and Russian words → used
+# the condition can be given as a code or a word: "used", "second-hand", or the Spanish, German, French, Portuguese, Polish, Czech, Turkish, Ukrainian and Russian words → used
 _CONDITION_WORDS = {"new": "new", "nuevo": "new", "nueva": "new", "usado": "used", "usada": "used",
                     "de segunda mano": "used", "segunda mano": "used",
                     "neu": "new", "gebraucht": "used", "nowy": "new", "nowa": "new", "nowe": "new",
                     "używany": "used", "używana": "used", "używane": "used", "uzywany": "used", "uzywana": "used", "yeni": "new", "kullanılmış": "used", "ikinci el": "used",
+                    "neuf": "new", "neuve": "new", "occasion": "used", "d'occasion": "used", "d’occasion": "used", "usagé": "used",
+                    "novo": "new", "nova": "new", "nový": "new", "nová": "new", "nové": "new", "novy": "new",
+                    "použitý": "used", "použitá": "used", "použité": "used", "pouzity": "used", "pouzita": "used", "pouzite": "used",
                     "новий": "new", "нова": "new", "нове": "new", "новый": "new",
                     "used": "used", "second-hand": "used", "б/у": "used", "бу": "used", "б\\у": "used", "вживаний": "used", "вживана": "used",
                     "вживане": "used", "уживаний": "used", "секонд": "used"}
 
 
 def _condition(v: str) -> str:
-    v = (v or "").strip().lower()
+    v = lower((v or "").strip())
     if not v:
         return ""
     if v not in _CONDITION_WORDS:
@@ -205,6 +208,13 @@ def _kicad_name(v: str) -> str:
     return v
 
 
+def whole_number(v) -> int:
+    """5, "5" and 5.0 → 5. ValueError for 2.7: it must not become 2 pieces silently."""
+    if isinstance(v, bool) or isinstance(v, float) and not v.is_integer():
+        raise ValueError(f"a whole number is needed, not {v!r}")
+    return int(v)
+
+
 def check_quantity(n: int, what: str | None = None) -> int:
     if abs(n) > MAX_QUANTITY:
         raise ValidationError(_("{what}: the number is too large", what=what or _("Quantity")))
@@ -228,6 +238,7 @@ def apply_part_data(db: Session, part: Part, data: dict, *, partial: bool = Fals
 
 
 def _apply_part_data(db: Session, part: Part, data: dict, *, partial: bool = False) -> Part:
+    fields_before = {a.key: a for a in part.category.fields} if part.category else {}
     if "category" in data or not partial:
         if data.get("category") in (None, ""):
             raise ValidationError(_("Choose a category"))
@@ -244,7 +255,7 @@ def _apply_part_data(db: Session, part: Part, data: dict, *, partial: bool = Fal
                 if v is None and partial:
                     continue  # "quantity: null" in a PATCH means "leave it", not "set the stock to zero"
                 try:
-                    v = int(v or 0)
+                    v = whole_number(v or 0)
                 except (TypeError, ValueError):
                     raise ValidationError(_("Quantity: a whole number is needed"))
                 if v < 0:
@@ -279,6 +290,7 @@ def _apply_part_data(db: Session, part: Part, data: dict, *, partial: bool = Fal
         part.location = resolve_location(db, data.get("location"))
         if part.location is not None:
             part.former_location = ""  # a new place: the old one is history
+    known = {a.key: a for a in cat.fields}
     if "attrs" in data:
         new = normalize_attrs(cat, data["attrs"] or {})
         if partial:
@@ -290,11 +302,17 @@ def _apply_part_data(db: Session, part: Part, data: dict, *, partial: bool = Fal
                     merged.pop(k, None)  # an empty value means "remove"
             new = merged
         part.attrs = new
-    elif not partial and part.attrs is None:
-        part.attrs = {}
+        kept = set(new) - set(data["attrs"] or {}) if partial else set()
+    else:
+        kept = set(part.attrs or {})
+    if kept and part.attrs:
+        # moved to another category: a field with the same key may be of another kind there ("4k7" ↔ 4700)
+        part.attrs = {k: convert_value(v, a, fields_before[k].unit)
+                      if k in kept and k in fields_before and (a := known.get(k)) is not None
+                      and a.kind != fields_before[k].kind and "number" in (a.kind, fields_before[k].kind) else v
+                      for k, v in part.attrs.items()}
     # drop fields the category no longer has
-    keys = {a.key for a in cat.fields}
-    part.attrs = {k: v for k, v in (part.attrs or {}).items() if k in keys}
+    part.attrs = {k: v for k, v in (part.attrs or {}).items() if k in known}
     return part
 
 

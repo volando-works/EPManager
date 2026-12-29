@@ -195,3 +195,95 @@ def test_a_location_named_by_a_number_is_found_by_its_name():
         except ValidationError as e:
             assert "id=987653" in str(e)
     c.post(f"/locations/{loc['id']}/delete")
+
+
+# ---------- a photo from a link ----------
+
+import pytest  # noqa: E402
+
+from app.domain import files  # noqa: E402
+
+
+@pytest.fixture
+def web(monkeypatch):
+    """A pretend internet: /pic.png is a picture, /page a web page, /text not an image."""
+    asked = []
+
+    class Reply(io.BytesIO):
+        def __init__(self, data, ctype):
+            super().__init__(data)
+            self.headers = {"Content-Type": ctype}
+
+    class Opener:
+        def open(self, req, timeout=0):
+            asked.append(req.full_url)
+            if "/page" in req.full_url:
+                return Reply(b"<html>", "text/html; charset=utf-8")
+            return Reply(b"hello", "text/plain") if "/text" in req.full_url else Reply(png("green"), "image/png")
+    monkeypatch.setattr(files, "_public_host", lambda url: "local" not in url)
+    monkeypatch.setattr(files.urllib.request, "build_opener", lambda *a: Opener())
+    with SessionLocal() as db:
+        set_password(db, PW)
+    c.post("/login", data={"password": PW})
+    return asked
+
+
+def part_photo(pid):
+    return c.get(f"/api/parts/{pid}").json()["photo_url"]
+
+
+def test_part_photo_from_a_link(web):
+    form = {"category": "resistors-tht", "name": "Link photo", "quantity": "1"}
+    assert 'name="photo_url"' in c.get("/p/new").text
+    c.post("/p/new", data={**form, "photo_url": " https://x.test/мій резистор.png "})
+    assert web and web[-1].isascii() and " " not in web[-1]
+    pid = c.get("/api/parts", params={"q": "Link photo"}).json()["items"][0]["id"]
+    first = part_photo(pid)
+    assert first
+    for bad, why in (("https://x.test/page", "not a picture"), ("https://x.test/text", "not look like an image"),
+                     ("http://local/pic.png", "local network"), ("ftp://x.test/a.png", "http://")):
+        r = c.post(f"/p/{pid}/edit", data={**form, "photo_url": bad})
+        assert "the photo was not" in r.text and why in r.text and part_photo(pid) == first, bad
+    # a chosen file goes before the link
+    n = len(web)
+    c.post(f"/p/{pid}/edit", data={**form, "photo_url": "https://x.test/pic.png"}, files={"photo": ("a.png", png(), "image/png")})
+    assert len(web) == n and part_photo(pid) != first
+    r = c.post(f"/api/parts/{pid}/photo", data={"url": "https://x.test/pic.png"})
+    assert r.status_code == 200 and len(web) == n + 1
+    assert c.post(f"/api/parts/{pid}/photo").status_code in (400, 422)
+
+    from test_mcp import connect, tool
+    tok = connect(c)["access_token"]
+    before = part_photo(pid)
+    msg, err = tool(c, tok, "add_photo", id=pid, url="https://x.test/pic.png")
+    assert err and "replace=true" in msg and part_photo(pid) == before
+    out, err = tool(c, tok, "add_photo", id=pid, url="https://x.test/pic.png", replace=True)
+    assert not err and out["photo_url"] and part_photo(pid) != before
+    c.request("DELETE", f"/api/parts/{pid}")
+
+
+def test_location_photo_from_a_link(web):
+    r = c.post("/locations/save", data={"name": "Link box", "photo_url": "https://x.test/pic.png"}, follow_redirects=False)
+    loc_id = int(re.search(r"new=(\d+)", r.headers["location"])[1])
+    first = photo_of(loc_id)
+    assert first and (MEDIA_DIR / first).exists() and 'name="photo_url"' in c.get(f"/settings/locations/{loc_id}").text
+    r = c.post("/locations/save", data={"id": str(loc_id), "name": "Link box", "photo_url": "https://x.test/page"})
+    assert "not a picture" in r.text and photo_of(loc_id) == first
+    c.post(f"/locations/{loc_id}/delete")
+
+
+def test_claude_changes_the_description_of_a_location(web):
+    from test_mcp import connect, tool
+    tok = connect(c)["access_token"]
+    box, _e = tool(c, tok, "create_location", name="Described box", parent="Storage", description="diodes")
+    out, err = tool(c, tok, "update_location", location="storage / described box", description="diodes, LEDs")
+    assert not err and out["description"] == "diodes, LEDs" and out["previous_description"] == "diodes"
+    now = {x["id"]: x for x in tool(c, tok, "list_locations")[0]}[box["id"]]
+    assert now["description"] == "diodes, LEDs" and now["path"] == "Storage / Described box"
+    msg, err = tool(c, tok, "update_location", location=box["id"])
+    assert err and "description" in msg  # nothing said: nothing is cleared
+    out, err = tool(c, tok, "update_location", location=box["id"], description="")
+    assert not err and out["description"] == ""
+    msg, err = tool(c, tok, "update_location", location="No such box", description="x")
+    assert err and "No such box" in msg
+    c.post(f"/locations/{box['id']}/delete")

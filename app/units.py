@@ -5,6 +5,7 @@ language. Input may use Latin or Cyrillic prefixes and units: 4k7, 4,7k, 10 kOhm
 """
 import math
 import re
+from decimal import Decimal
 
 from .i18n import get_lang
 
@@ -36,7 +37,10 @@ PREFIX_LABELS = {
     "en": {"u": "µ"},
     "es": {"u": "µ"},
     "de": {"u": "µ"},
+    "fr": {"u": "µ"},
+    "pt": {"u": "µ"},
     "pl": {"u": "µ"},
+    "cs": {"u": "µ"},
     "tr": {"u": "µ"},
     "uk": {"G": "Г", "M": "М", "k": "к", "m": "м", "u": "мк", "n": "н", "p": "п"},
 }
@@ -85,10 +89,21 @@ def _strip_unit(s: str) -> str:
     return s
 
 
-def parse_value(raw) -> float:
-    """Parses a value. Raises ValueError if it cannot (1/0 and endless numbers too)."""
+def _strip_own_unit(raw, unit: str):
+    """"5 mm" in a field in mm → "5"; "2 pcs", "2000 mAh". The usual electric units are handled by _parse."""
+    if not isinstance(raw, str) or not unit or unit.lower() in UNIT_SUFFIXES:
+        return raw
+    text = raw.strip()
+    for u in (unit, *(labels[unit] for labels in UNIT_LABELS.values() if unit in labels)):
+        if text.lower().endswith(u.lower()) and re.search(r"\d\s*$", text[: -len(u)]):
+            return text[: -len(u)]
+    return raw
+
+
+def parse_value(raw, unit: str = "") -> float:
+    """Parses a value; unit: the field's own one. Raises ValueError if it cannot (1/0 and endless numbers too)."""
     try:
-        v = _parse(raw)
+        v = _parse(_strip_own_unit(raw, unit))
     except (ZeroDivisionError, OverflowError):
         v = math.inf
     if not math.isfinite(v):
@@ -133,10 +148,16 @@ def _parse(raw) -> float:
 
 
 def _fmt_num(x: float) -> str:
-    s = f"{x:.4g}"
+    s = f"{x:.6g}" if abs(x) >= 1 else f"{x:.4g}"  # 11.0592 MHz in full, but 1/3 W is 0.3333
     if "e" in s:
         s = f"{x:f}".rstrip("0").rstrip(".")
     return s
+
+
+def _exact_num(x: float) -> str:
+    """For a form: nothing is rounded off, or saving the form would change the value."""
+    text = format(Decimal(f"{x:.12g}"), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 
 def _split(v: float) -> tuple[float, str]:
@@ -167,9 +188,9 @@ def input_value(v, unit: str = "") -> str:
     """The value as typed into a form: 4700 -> '4.7k', 0.25 W -> '0.25'."""
     v = float(v)
     if (unit or "") in NO_PREFIX_UNITS:
-        return _fmt_num(v)
+        return _exact_num(v)
     m, pfx = _split(v)
-    return _fmt_num(m) + pfx
+    return _exact_num(m) + pfx
 
 
 def schematic_value(v) -> str:

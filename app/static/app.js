@@ -9,6 +9,8 @@ const pluralIndex = (n) => {
   n = Math.abs(n);
   if (LANG === "uk") return n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
   if (LANG === "pl") return n === 1 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2;
+  if (LANG === "cs") return n === 1 ? 0 : n >= 2 && n <= 4 ? 1 : 2;
+  if (LANG === "fr") return n < 2 ? 0 : 1;
   return n === 1 ? 0 : 1;
 };
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m));
@@ -96,6 +98,8 @@ document.addEventListener("click", async (e) => {
   el.dataset.confirmed = "1";
   if (el.form) el.form.requestSubmit(el.type === "submit" || el.tagName === "BUTTON" ? el : undefined);
   else el.click();
+  // ask again next time: after "Back" the page may return as it was left, and one click would delete or take
+  delete el.dataset.confirmed;
 });
 
 
@@ -511,7 +515,7 @@ if (addAttr) {
   const START = { є: "ye", ї: "yi", й: "y", ю: "yu", я: "ya" };  // at the start of a word (the official Ukrainian rules)
   const latin = (text) => text.toLowerCase().replace(/[\u2019'ʼ`]/g, "")
     .replace(/[а-яіїєґёыэъ]/g, (ch, i, s) => (i === 0 || !/[а-яіїєґёыэъ]/.test(s[i - 1])) && START[ch] ? START[ch] : UA[ch])
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/ł/g, "l").replace(/ı/g, "i")  // é → e, ñ → n
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/ł/g, "l").replace(/ı/g, "i")  // é → e, ñ → n
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
   let typed = slug.value.trim() !== "";
   slug.addEventListener("input", () => { typed = slug.value.trim() !== ""; });

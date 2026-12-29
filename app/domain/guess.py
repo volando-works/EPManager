@@ -23,6 +23,9 @@ from ..i18n import lower
 from .search.normalize import looks_like_value, unit_hint
 
 WORD_RE = re.compile(r"\w+", re.U)
+# "de" in "Réseaux de résistances" says nothing: otherwise it would match "capteur de température"
+SMALL_WORDS = {"and", "of", "the", "de", "del", "la", "y", "und", "des", "du", "d", "l", "et", "à", "da", "do", "e",
+               "a", "i", "z", "s", "ve", "й", "і", "та", "и", "з", "с"}
 CODE_RE = re.compile(r"^(?=.*[a-zа-яіїє])(?=.*\d)[\w-]{3,}$", re.I)  # BC547, NE555, 1N4148, AMS1117
 RES_PREFIX = re.compile(r"[kKкКMМRrЕ]")  # 4k7, 1M, 4R7: how resistance is written
 CAP_PREFIX = re.compile(r"[pпnнuµμ]")    # 100n, 22p, 4u7: how capacitance is written
@@ -83,7 +86,7 @@ def guess_category(db: Session, text: str) -> Category | None:
     tree = category_tree(db)
     order = {c.id: i for i, (c, _depth) in enumerate(tree)}
     leaves = [c for c, _depth in tree if not c.children]
-    name_words = {c.id: WORD_RE.findall(lower(c.name)) for c, _depth in tree}
+    name_words = {c.id: [w for w in WORD_RE.findall(lower(c.name)) if w not in SMALL_WORDS] for c, _depth in tree}
 
     # units: explicit (10kom, 50V) and by the value's prefix (4k7, 100n)
     units_strong, units_weak, values = [], [], []

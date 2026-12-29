@@ -203,11 +203,11 @@ def validate_category(db: Session, cat: Category | None, spec: CategorySpec, att
         raise ValidationError(*errors)
 
 
-def _convert(value, adef: AttributeDef, old_unit: str):
+def convert_value(value, adef: AttributeDef, old_unit: str):
     """A value after the kind of its field changed: the text "4k7" ↔ the number 4700."""
     if adef.kind == "number":
         try:
-            return value if isinstance(value, bool) else parse_value(value)
+            return value if isinstance(value, bool) else parse_value(value, adef.unit)
         except ValueError:
             return value  # not a number: it stays as it was and is still shown
     if isinstance(value, (int, float)) and not isinstance(value, bool) and adef.kind in ("text", "choice"):
@@ -254,7 +254,7 @@ def save_category(db: Session, cat: Category | None, spec: CategorySpec, attrs: 
             values.update({renamed[k]: v for k, v in (p.attrs or {}).items() if k in renamed})
             for key, (adef, unit) in converted.items():
                 if key in values:
-                    values[key] = _convert(values[key], adef, unit)
+                    values[key] = convert_value(values[key], adef, unit)
             p.attrs = values
     db.commit()
     db.refresh(cat)

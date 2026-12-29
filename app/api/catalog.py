@@ -68,7 +68,7 @@ def api_manufacturers(db: Session = Depends(get_db)):
 @router.get("/parse", summary="Check how a value is parsed", description="E.g. ?value=4k7&unit=Ω")
 def api_parse(value: str, unit: str = ""):
     try:
-        v = units.parse_value(value)
+        v = units.parse_value(value, units.canonical_unit(unit))
     except ValueError:
         bad(_("Cannot understand the value “{value}”", value=value))
     return {"input": value, "value": v, "display": units.format_value(v, units.canonical_unit(unit))}

@@ -68,18 +68,22 @@ def _form_data(form) -> dict:
     data["location"] = form.get("location", "")
     data["category"] = form.get("category", "")
     data["attrs"] = {k[5:]: v for k, v in form.items() if k.startswith("attr_")}
-    data["datasheet_url"] = (form.get("datasheet_url") or "").strip()  # only so it is not lost on a form error
+    for k in ("photo_url", "datasheet_url"):
+        data[k] = (form.get(k) or "").strip()  # only so it is not lost on a form error
     return data
 
 
 async def _save_photo_from_form(request, db, part, form, failed):
-    photo = form.get("photo")
-    if photo is not None and getattr(photo, "filename", ""):
-        try:
-            # image processing and network run in a worker thread, so the server does not freeze for others
+    """A chosen file, or else a link."""
+    photo, url = form.get("photo"), (form.get("photo_url") or "").strip()
+    try:
+        # image processing and network run in a worker thread, so the server does not freeze for others
+        if photo is not None and getattr(photo, "filename", ""):
             await run_in_threadpool(files.save_photo, db, part, await photo.read())
-        except ValidationError as e:
-            flash(request, failed(_("the photo"), e), "err")
+        elif url:
+            await run_in_threadpool(files.save_photo, db, part, await run_in_threadpool(files.download_photo, url))
+    except ValidationError as e:
+        flash(request, failed(_("the photo"), e), "err")
 
 
 def _remove_files_from_form(db, part, form) -> None:

@@ -19,6 +19,8 @@
       <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen photo') }}">{{ ui.icon("x") }}</button>
     </div>
   </div>
+  <label class="wide">{{ _("Or a link to the photo") }}
+    <span class="input-ic">{{ ui.icon("link") }}<input type="url" name="photo_url" placeholder="https://…/photo.jpg"></span></label>
   <div class="actions wide"><button class="btn primary">{% if edit %}{{ _("Save") }}{% else %}{{ _("Add location") }}{% endif %}</button>
     {% if not edit %}<button class="btn" name="then" value="another">{{ ui.icon("plus") }} {{ _("Save and add another") }}</button>{% endif %}
     <a class="btn ghost" href="/settings/locations">{{ _("Back") }}</a></div>

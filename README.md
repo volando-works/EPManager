@@ -26,11 +26,11 @@ On first start the site asks you to set an admin password and shows a one-time *
 
 ## Languages
 
-The interface is in English (the main one), Spanish, German, Polish, Turkish and Ukrainian. The site's language is chosen in Settings → Language: English after
+The interface is in English (the main one), Spanish, German, French, Portuguese (Brazilian), Polish, Czech, Turkish and Ukrainian. The site's language is chosen in Settings → Language: English after
 the install (or `ECM_LANG`, if set). Each visitor can still pick another one at the bottom of the side menu
 (remembered in a cookie). The browser's language is not used for pages; the API follows `Accept-Language`.
 `ECM_LANG` also sets the language of the starter categories created on the very first start, and of
-`app.reset_password`. Set it in `docker-compose.yml` (uncomment `ECM_LANG: uk` under `environment`; the codes are `en`, `es`, `de`, `pl`, `tr`, `uk`).
+`app.reset_password`. Set it in `docker-compose.yml` (uncomment `ECM_LANG: uk` under `environment`; the codes are `en`, `es`, `de`, `fr`, `pt`, `pl`, `cs`, `tr`, `uk`).
 
 The time zone (times in the stock log, names of backups) is `TZ` at the top of `docker-compose.yml`: `Europe/Kyiv`
 there; change it to yours, e.g. `Europe/Madrid`. Without it the container runs in UTC.
@@ -135,7 +135,7 @@ accepted: to change the inventory from a program, use the MCP server below. Mess
 An AI assistant that speaks MCP (Claude, ChatGPT and others) can search and fill in the
 inventory itself, on the computer or on the phone: "got 100 pcs 10k 0805, put them in drawer 3".
 The MCP server can search, show a part and a category's fields, create and change parts, add, take or recount the
-stock, move parts, create locations, attach a datasheet by a link, and check a board's parts list and take it from
+stock, move parts, create locations and change their descriptions, attach a datasheet or a photo by a link, and check a board's parts list and take it from
 stock for N boards. It cannot delete anything.
 
 **On the computer**, in the home network, a program connects to the site itself: it serves `/mcp` too. Add

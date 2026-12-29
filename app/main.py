@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -37,7 +38,7 @@ i18n.set_default_source(default_language)  # the language chosen in the settings
 app = FastAPI(
     title="EPManager — electronic components inventory",
     description="Anyone on the network can read. Changes only for the admin logged in on the site (the session "
-                "cookie); programs use the MCP server at /mcp. Messages follow the `Accept-Language` header (en, uk); "
+                "cookie); programs use the MCP server at /mcp. Messages follow the `Accept-Language` header; "
                 "English by default.",
     lifespan=lifespan,
 )
@@ -55,6 +56,15 @@ app.include_router(web.router)
 @app.exception_handler(OverflowError)
 async def number_too_large(request: Request, _exc: OverflowError):
     """An id in the address that does not even fit into the database: there is nothing like that."""
+    return await http_error(request, StarletteHTTPException(404))
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_address(request: Request, exc: RequestValidationError):
+    """/p/abc, ?page=x: a page for people says that there is no such page; the API says what is wrong."""
+    if request.url.path.startswith("/api"):
+        from fastapi.exception_handlers import request_validation_exception_handler
+        return await request_validation_exception_handler(request, exc)
     return await http_error(request, StarletteHTTPException(404))
 
 

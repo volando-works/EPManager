@@ -32,10 +32,10 @@ PART_KINDS = (("resistor-arrays", "rn"), ("pots", "pot"), ("resistors", "r"), ("
 NUMBER = {"r": "resistance", "pot": "resistance", "c": "capacitance", "l": "inductance", "xtal": "frequency"}
 UNIT_KINDS = (("hz", "xtal"), ("гц", "xtal"), ("ohm", "r"), ("ohms", "r"), ("ω", "r"), ("ом", "r"), ("r", "r"),
               ("гн", "l"), ("h", "l"), ("ф", "c"), ("f", "c"))
-COLORS = {"Red": ("red", "rot", "rojo", "roja", "czerwon", "kırmızı", "червон"), "Green": ("green", "grün", "verde", "zielon", "yeşil", "зелен"),
-          "Blue": ("blue", "blau", "azul", "niebiesk", "mavi", "син"), "Yellow": ("yellow", "gelb", "amarill", "żółt", "sarı", "жовт"),
-          "Orange": ("orange", "naranja", "pomarańcz", "turuncu", "оранж", "помаранч"),
-          "White": ("white", "weiß", "blanc", "biał", "beyaz", "біл")}
+COLORS = {"Red": ("red", "rot", "rojo", "roja", "czerwon", "kırmızı", "rouge", "vermelh", "červen", "червон"), "Green": ("green", "grün", "verde", "zielon", "yeşil", "vert", "zelen", "зелен"),
+          "Blue": ("blue", "blau", "azul", "niebiesk", "mavi", "bleu", "modr", "син"), "Yellow": ("yellow", "gelb", "amarill", "żółt", "sarı", "jaune", "amarel", "žlut", "жовт"),
+          "Orange": ("orange", "naranja", "pomarańcz", "turuncu", "laranja", "oranž", "оранж", "помаранч"),
+          "White": ("white", "weiß", "blanc", "biał", "beyaz", "branc", "bíl", "біл")}
 
 LIMITS = {  # what a value may also say: "22uF/6.3V/20%"
     "voltage": re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*([kк]?)[VВ](?:DC)?(?![\w])"),

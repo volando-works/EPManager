@@ -60,8 +60,8 @@ def test_language_choice():
     assert i18n.pick_language("uk", "en-US") == "uk"  # the switcher wins
     assert i18n.pick_language(None, "uk-UA,uk;q=0.9,en;q=0.8") == "en"  # a page: the site's language, not the browser's
     assert i18n.pick_language(None, "uk-UA,uk;q=0.9,en;q=0.8", browser=True) == "uk"  # the API
-    assert i18n.pick_language(None, "fr-FR,en;q=0.5,uk;q=0.9", browser=True) == "uk"  # by q
-    assert i18n.pick_language("xx", "fr", browser=True) == "en"
+    assert i18n.pick_language(None, "it-IT,en;q=0.5,uk;q=0.9", browser=True) == "uk"  # by q
+    assert i18n.pick_language("xx", "it", browser=True) == "en"
     assert i18n.pick_language(None, "") == "en"
 
 
@@ -284,6 +284,72 @@ def test_turkish():
               ("optokuplör PC817", "optocouplers"), ("röle 5V", "relays"), ("köprü diyot", "bridges")))
 
 
+def test_french():
+    assert i18n.pick_language(None, "fr-CA,fr;q=0.9", browser=True) == "fr"
+    fr = TestClient(app, cookies={"ecm_lang": "fr"})
+    page = fr.get("/").text
+    assert '<html lang="fr"' in page and "Vue d&#39;ensemble de l&#39;atelier" in page and "Français" in page
+    assert "Toutes les catégories" in fr.get("/catalog").text
+    assert [i18n.ngettext("{n} file", "{n} files", n, "fr") for n in (0, 1, 2)] == ["0 fichier", "1 fichier", "2 fichiers"]
+    from app.domain.parts import _condition
+    assert (_condition("d'occasion"), _condition("neuf")) == ("used", "new")
+    _guesses((("condensateur électrolytique 100uF", "caps-electrolytic"), ("potentiomètre 10k", "pots"), ("fusible 1A", "fuses"),
+              ("optocoupleur PC817", "optocouplers"), ("relais 5V", "relays"), ("interrupteur", "switches"), ("connecteur", "connectors"),
+              ("capteur de température", "sensors"), ("pont redresseur", "bridges"), ("diode de redressement", "diodes-rectifier"),
+              ("résonateur céramique", "crystals"), ("condensateur céramique", "caps-ceramic"), ("résistance bobinée 5W", "resistors-power"),
+              ("amplificateur opérationnel", "opamps"), ("LED rouge", "leds-tht")))
+
+
+def test_portuguese():
+    assert i18n.pick_language(None, "pt-BR,pt;q=0.9", browser=True) == "pt"
+    pt = TestClient(app, cookies={"ecm_lang": "pt"})
+    page = pt.get("/").text
+    assert '<html lang="pt"' in page and "Visão geral da oficina" in page and "Português (Brasil)" in page
+    assert "Todas as categorias" in pt.get("/catalog").text
+    assert [i18n.ngettext("{n} file", "{n} files", n, "pt") for n in (1, 2)] == ["1 arquivo", "2 arquivos"]
+    from app.domain.money import canonical_currency
+    from app.domain.parts import _condition
+    assert (_condition("usado"), _condition("novo")) == ("used", "new")
+    assert canonical_currency("R$") == canonical_currency("reais") == canonical_currency("brl") == "BRL"
+    _guesses((("capacitor eletrolítico 100uF", "caps-electrolytic"), ("potenciômetro 10k", "pots"), ("fusível 1A", "fuses"),
+              ("optoacoplador PC817", "optocouplers"), ("relé 5V", "relays"), ("botão", "switches"), ("conector", "connectors"),
+              ("sensor de temperatura", "sensors"), ("ponte retificadora", "bridges"), ("diodo retificador", "diodes-rectifier"),
+              ("ressonador cerâmico", "crystals"), ("capacitor cerâmico", "caps-ceramic"), ("amplificador operacional", "opamps")))
+
+
+def test_czech():
+    assert i18n.pick_language(None, "cs-CZ,cs;q=0.9", browser=True) == "cs"
+    cs = TestClient(app, cookies={"ecm_lang": "cs"})
+    page = cs.get("/").text
+    assert '<html lang="cs"' in page and "Přehled dílny" in page and "Čeština" in page
+    assert "Všechny kategorie" in cs.get("/catalog").text
+    forms = [i18n.ngettext("{n} file", "{n} files", n, "cs") for n in (0, 1, 2, 4, 5, 21, 22)]
+    assert forms == ["0 souborů", "1 soubor", "2 soubory", "4 soubory", "5 souborů", "21 souborů", "22 souborů"]
+    from app.domain.money import canonical_currency
+    from app.domain.parts import _condition
+    assert (_condition("použitá"), _condition("nový")) == ("used", "new")
+    assert canonical_currency("Kč") == canonical_currency("korun") == canonical_currency("czk") == "CZK"
+    _guesses((("elektrolytický kondenzátor 100uF", "caps-electrolytic"), ("potenciometr 10k", "pots"), ("pojistka 1A", "fuses"),
+              ("optočlen PC817", "optocouplers"), ("relé 5V", "relays"), ("tlačítko", "switches"), ("konektor", "connectors"),
+              ("teplotní čidlo", "sensors"), ("usměrňovací můstek", "bridges"), ("usměrňovací dioda", "diodes-rectifier"),
+              ("keramický rezonátor", "crystals"), ("keramický kondenzátor", "caps-ceramic"), ("operační zesilovač", "opamps"),
+              ("tlumivka 10uH", "inductors-tht")))
+
+
+def test_every_language_is_complete():
+    """The same placeholders and tags as in English, all plural forms, and an own date and unit format."""
+    import re
+    marks = re.compile(r"\{\w+\}|</?\w+>")
+    from app.units import PREFIX_LABELS
+    for lang, catalog in i18n.CATALOGS.items():
+        forms = 1 + max(i18n.plural_index(n, lang) for n in range(30))
+        assert lang in i18n.DATE_FORMATS and lang in PREFIX_LABELS, lang
+        for key, text in catalog.items():
+            assert not isinstance(text, list) or len(text) == forms, (lang, key)
+            for one in text if isinstance(text, list) else [text]:
+                assert sorted(marks.findall(one)) == sorted(marks.findall(key)), (lang, key)
+
+
 def test_ukrainian_is_last_in_the_list():
     assert list(i18n.LANGUAGES)[0] == "en" and list(i18n.LANGUAGES)[-1] == "uk"
 
@@ -298,8 +364,9 @@ def _guesses(cases):
 
 @pytest.mark.parametrize("lang, path, storage", [
     ("de", "Widerstände / Bedrahtet (THT)", "Lager"), ("pl", "Rezystory / Przewlekane (THT)", "Magazyn"),
-    ("tr", "Dirençler / Delik tipi (THT)", "Depo")])
-def test_starter_data_in_german_polish_turkish(lang, path, storage):
+    ("tr", "Dirençler / Delik tipi (THT)", "Depo"), ("fr", "Résistances / Traversant (THT)", "Stockage"),
+    ("pt", "Resistores / Furo passante (THT)", "Depósito"), ("cs", "Rezistory / Vývodové (THT)", "Sklad")])
+def test_starter_data_in_other_languages(lang, path, storage):
     from app.models import AttributeDef, Category, Location
     from app.seed import seed
     with _fresh_db() as db:
@@ -312,10 +379,20 @@ def test_starter_data_in_german_polish_turkish(lang, path, storage):
         assert len(seen) == len(set(seen))
 
 
+def test_small_words_do_not_guess_a_category():
+    """"de" of "Réseaux de résistances" is not a hint for "capteur de température"."""
+    from app.domain.guess import guess_category
+    from app.seed import seed
+    for lang, text in (("fr", "capteur de température"), ("es", "sensor de temperatura"), ("pt", "sensor de temperatura")):
+        with _fresh_db() as db:
+            seed(db, lang)
+            assert guess_category(db, text).slug == "sensors", lang
+
+
 def test_usual_currency_of_the_language():
     from app.domain.money import default_currency
     with _fresh_db() as db:
-        for lang, cur in (("en", "$"), ("de", "€"), ("pl", "zł"), ("tr", "TRY")):
+        for lang, cur in (("en", "$"), ("de", "€"), ("pl", "zł"), ("tr", "TRY"), ("fr", "€"), ("pt", "BRL"), ("cs", "CZK")):
             token = i18n.set_lang(lang)
             try:
                 assert default_currency(db) == cur

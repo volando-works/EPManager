@@ -37,16 +37,16 @@ def filter_by_attrs(parts: list[Part], category: Category, params: dict) -> list
             exact = params.get(f"f_{adef.key}")
             try:
                 if exact:
-                    v = units.parse_value(exact)
+                    v = units.parse_value(exact, adef.unit)
                     result = [p for p in result if num_attr(p, adef.key) is not None
                               and abs(num_attr(p, adef.key) - v) <= abs(v) * 1e-6 + 1e-15]
                 if lo:
-                    v = units.parse_value(lo)
+                    v = units.parse_value(lo, adef.unit)
                     # "from 0" must keep zero values too (a 0 Ω jumper)
                     result = [p for p in result if num_attr(p, adef.key) is not None
                               and num_attr(p, adef.key) >= v - abs(v) * 1e-9]
                 if hi:
-                    v = units.parse_value(hi)
+                    v = units.parse_value(hi, adef.unit)
                     result = [p for p in result if num_attr(p, adef.key) is not None
                               and num_attr(p, adef.key) <= v + abs(v) * 1e-9]
             except ValueError:

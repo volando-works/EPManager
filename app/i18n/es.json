@@ -85,7 +85,6 @@
  "API and maintenance": "API y mantenimiento",
  "API reference": "Referencia de la API",
  "Archive, schematic, firmware: any files, several at once": "Archivo comprimido, esquema, firmware: cualquier archivo, varios a la vez",
- "attach a datasheet from a link": "adjuntar una hoja de datos desde un enlace",
  "Attach files": "Adjuntar archivos",
  "Audio": "Audio",
  "Audio 3.5": "Audio 3.5",
@@ -485,7 +484,6 @@
  "Motor": "Motor",
  "Mounting": "Montaje",
  "Move": "Mover",
- "move parts and create storage locations": "mover piezas y crear ubicaciones",
  "Move several": "Mover varias",
  "Multi-turn (3296)": "Multivuelta (3296)",
  "Multiplexer": "Multiplexor",
@@ -1169,5 +1167,10 @@
  "the marking is similar, not the same": "el marcado es parecido, no igual",
  "the marking is the same, but the value is different": "el marcado es el mismo, pero el valor es otro",
  "the package is different": "otro encapsulado",
- "{got}, but {need} is needed": "{got}, pero se necesita {need}"
+ "{got}, but {need} is needed": "{got}, pero se necesita {need}",
+ "Or a link to the photo": "O un enlace a la foto",
+ "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "El enlace lleva a una página web, no a una imagen. Abre la imagen y copia su dirección.",
+ "The part already has a photo: ask the user, and pass replace=true to replace it": "La pieza ya tiene foto: pregunta al usuario y pasa replace=true para reemplazarla",
+ "move parts, create storage locations and change their descriptions": "mover piezas, crear ubicaciones y cambiar su descripción",
+ "attach a datasheet or a photo from a link": "adjuntar una hoja de datos o una foto desde un enlace"
 }

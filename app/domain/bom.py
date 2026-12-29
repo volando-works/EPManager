@@ -195,12 +195,21 @@ def _expand(refs: str) -> list[str]:
     """"R1-R3,R7" → R1, R2, R3, R7 (KiCad writes ranges)."""
     out = []
     for item in re.split(r"[,;\s]+", refs.strip()):
-        m = re.fullmatch(r"([A-Za-z_#]+)(\d+)-\1?(\d+)", item)
+        m = re.fullmatch(r"([A-Za-z_#]+)(\d+)(?:[-–—]|\.\.+|…)\1?(\d+)", item)
         if m and int(m[3]) >= int(m[2]) and int(m[3]) - int(m[2]) < 1000:
             out.extend(f"{m[1]}{n}" for n in range(int(m[2]), int(m[3]) + 1))
         elif item:
             out.append(item)
     return out
+
+
+def _pieces(text: str) -> int | None:
+    """The quantity cell: "10", "10.0" (from Excel), "1 000", "1,000", "10 pcs"."""
+    text = re.sub(r"(?<=\d)\s*[^\W\d_]+\.?$", "", text.strip())
+    if re.fullmatch(r"\d{1,3}([ \u00a0\u202f,]\d{3})+", text):
+        text = re.sub(r"\D", "", text)
+    m = re.fullmatch(r"(\d+)(?:[.,]0*)?", text)
+    return int(m[1]) if m else None
 
 
 def lines_from_csv(text: str) -> list[Line]:
@@ -225,7 +234,7 @@ def lines_from_csv(text: str) -> list[Line]:
     symbols, lines = [], []
     for row in rows[1:]:
         get = lambda k: row[col[k]].strip() if col[k] is not None and col[k] < len(row) else ""  # noqa: E731
-        if not any(c.strip() for c in row) or get("dnp").lower() not in ("", "0", "no", "false"):
+        if not any(c.strip() for c in row) or get("dnp").lower() not in ("", "-", "0", "n", "no", "false"):
             continue
         if _left_out(get("value"), get("footprint")):
             continue
@@ -233,8 +242,9 @@ def lines_from_csv(text: str) -> list[Line]:
         refs = [r for r in _expand(get("refs")) if not r.startswith("#")]
         if col["refs"] is not None and get("refs") and not refs:
             continue  # only power symbols
-        qty = get("qty")
-        n = int(qty) if qty.isdecimal() else len(refs)
+        n = _pieces(get("qty"))
+        if n is None:
+            n = len(refs)
         if n <= 0:
             continue
         if col["qty"] is not None and len(refs) != n:  # grouped rows: keep them as they are

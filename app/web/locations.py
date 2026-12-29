@@ -1,5 +1,6 @@
 """Storage location pages."""
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
@@ -114,10 +115,12 @@ async def location_save(request: Request, db: Session = Depends(get_db)):
         flash_errors(request, e)
         return redirect(f"/settings/locations/{loc.id}" if loc else
                         "/settings/locations/0" + (f"?parent={parent.id}" if parent else ""))
-    photo = form.get("photo")
-    if getattr(photo, "filename", ""):
+    photo, url = form.get("photo"), str(form.get("photo_url") or "").strip()
+    if getattr(photo, "filename", "") or url:
         try:
-            files.save_location_photo(db, loc, await photo.read(MAX_UPLOAD_MB * 1024 * 1024 + 1))
+            data = (await photo.read(MAX_UPLOAD_MB * 1024 * 1024 + 1) if getattr(photo, "filename", "")
+                    else await run_in_threadpool(files.download_photo, url))
+            await run_in_threadpool(files.save_location_photo, db, loc, data)
         except ValidationError as e:
             db.rollback()
             flash(request, _("The changes were saved, but {what} was not: {error}", what=_("the photo"), error=e), "err")
