@@ -27,6 +27,8 @@ def _body_limit(path: str) -> int:
         return MAX_UPLOAD_MB * MB  # a KiCad schematic (admin only, checked first)
     if path.startswith("/p/"):
         return 8 * MAX_UPLOAD_MB * MB  # the part form (admin only, checked first): a photo, a datasheet, several files
+    if path.startswith("/upload/"):
+        return (MAX_UPLOAD_MB + 1) * MB  # a photo by a one-time link (the link is checked first)
     if path == "/locations/save":
         return (MAX_UPLOAD_MB + 1) * MB  # a location with its photo (admin only, checked first)
     if path.startswith("/api/") and path.endswith(("/photo", "/attachments")):

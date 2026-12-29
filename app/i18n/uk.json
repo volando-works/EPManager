@@ -1185,7 +1185,16 @@
  "{got}, but {need} is needed": "{got}, а треба {need}",
  "Or a link to the photo": "Або посилання на фото",
  "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "За посиланням веб-сторінка, а не зображення. Відкрийте саме зображення й скопіюйте його адресу.",
- "The part already has a photo: ask the user, and pass replace=true to replace it": "У деталі вже є фото: запитайте користувача й передайте replace=true, щоб замінити його",
+ "There is a photo already: ask the user, and pass replace=true to replace it": "Фото вже є: запитайте користувача й передайте replace=true, щоб замінити його",
  "move parts, create storage locations and change their descriptions": "переносити деталі, створювати місця зберігання й змінювати їхній опис",
- "attach a datasheet or a photo from a link": "додати даташит або фото за посиланням"
+ "attach a datasheet or a photo from a link": "додати даташит або фото за посиланням",
+ "Choose a photo": "Виберіть фото",
+ "It works once and for {n} minutes. Ask the assistant for a new one.": "Воно діє один раз і протягом {n} хв. Попросіть в асистента нове.",
+ "The link works once.": "Посилання діє один раз.",
+ "The new photo will replace the one that is there.": "Нове фото замінить те, що вже є.",
+ "The photo is saved": "Фото збережено",
+ "There is a photo already, and this link is not for replacing it": "Фото вже є, а це посилання не для заміни",
+ "This link has ended": "Посилання вже не діє",
+ "You can close this page.": "Цю сторінку можна закрити.",
+ "give you a one-time link to add your own photo to a part or a storage location": "дати вам одноразове посилання, щоб додати власне фото до деталі або місця зберігання"
 }

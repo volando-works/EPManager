@@ -23,7 +23,7 @@ from ..auth import check_password, password_fingerprint, password_is_set
 from ..config import PUBLIC_URL
 from ..db import SessionLocal
 from ..i18n import _
-from ..models import OAuthClient, OAuthToken, now
+from ..models import OAuthClient, OAuthToken, UploadLink, now
 from ..security import attempt, check_attempts
 from ..web.common import templates
 
@@ -346,6 +346,7 @@ def disconnect(db: Session, client_id: str) -> bool:
     client = db.get(OAuthClient, client_id)
     if client is None:
         return False
+    db.execute(delete(UploadLink))  # it is not known whose they are; they live for minutes anyway
     db.execute(delete(OAuthToken).where(OAuthToken.client_id == client_id))
     db.delete(client)
     db.commit()
@@ -354,5 +355,6 @@ def disconnect(db: Session, client_id: str) -> bool:
 
 def disconnect_all(db: Session) -> None:
     """Ends every MCP access at once; each Claude has to be allowed again."""
+    db.execute(delete(UploadLink))
     db.execute(delete(OAuthToken))
     db.commit()

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+{# A one-time link for a photo (app/mcp/upload.py). Stands alone: on the internet only the MCP server is there. #}
+{% import "_ui.html" as ui %}
+<html lang="{{ lang() }}" data-theme="workshop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1012">
+<meta name="robots" content="noindex">
+{% set i18n_js = js_catalog() %}{% if i18n_js %}<script>window.ECM_I18N = {{ i18n_js|tojson }};</script>{% endif %}
+<title>{{ _("Add photo") }} · EPManager</title>
+<link rel="stylesheet" href="/static/style.css?v=123">
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=3">
+</head>
+<body>
+<main class="standalone">
+<div class="card narrow auth">
+  <img class="brand-mark" src="/static/logo.svg?v=3" alt="" width="40" height="40">
+  {% if saved %}
+  <h1>{{ _("The photo is saved") }}</h1>
+  <p class="lead">{{ name }}</p>
+  <p class="auth-foot">{{ _("You can close this page.") }}</p>
+  {% elif not name %}
+  <h1>{{ _("This link has ended") }}</h1>
+  <p class="lead">{{ _("It works once and for {n} minutes. Ask the assistant for a new one.", n=minutes) }}</p>
+  {% elif closed %}
+  <h1>{{ _("Add photo") }}</h1>
+  <p class="lead">{{ name }}</p>
+  <div class="form-error" role="alert">{{ error }}</div>
+  {% else %}
+  <h1>{{ _("Add photo") }}</h1>
+  <p class="lead">{{ name }}</p>
+  <form method="post" enctype="multipart/form-data" data-busy="{{ _('Saving…') }}">
+    {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
+    <div class="drop" data-drop>
+      <label class="drop-zone">
+        <input type="file" name="photo" accept="image/*" data-kind="image" required>
+        <span class="drop-ic photo">{{ ui.icon("camera") }}</span>
+        <span class="drop-text"><b data-drop-title>{{ _("Choose a photo") }}</b><small data-drop-hint>JPG, PNG, WEBP</small></span>
+      </label>
+      <button type="button" class="drop-clear" data-drop-clear hidden aria-label="{{ _('Remove the chosen photo') }}">{{ ui.icon("x") }}</button>
+    </div>
+    <button class="btn primary block">{{ _("Save") }}</button>
+  </form>
+  <p class="auth-foot">{% if replaces %}{{ _("The new photo will replace the one that is there.") }} {% endif %}{{ _("The link works once.") }}</p>
+  {% endif %}
+</div>
+</main>
+<script src="/static/app.js?v=48"></script>
+</body>
+</html>

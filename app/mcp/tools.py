@@ -18,6 +18,7 @@ from ..domain.guess import guess_category
 from ..domain.search.query import search_parts
 from ..i18n import _
 from ..models import Part
+from . import upload
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ fields by the keys from get_category. Values may be written as people write them
 - Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks. \
 update_location changes the description (what is kept there): it replaces the whole text, so keep what should stay.
 - From a photo of a part, read the marking and fill what you can; say what you could not read.
+- To keep a photo the user sent in the chat, call photo_upload_link: the file itself cannot go through MCP.
 - For production (a board, N boards, or "take these parts"): check_parts_list first, show the user what will be
   taken and what is short, and call take_parts only after they agree. It takes everything or nothing.
 - Tell the user briefly what was changed, with the part's link."""
@@ -68,8 +70,9 @@ def tool(name: str, title: str, description: str, properties: dict | None = None
 class _Site:
     """part_out() builds links from request.base_url; here it is the site's address."""
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, own_url: str = ""):
         self.base_url = url.rstrip("/") + "/"
+        self.own_url = (own_url or url).rstrip("/")  # this MCP server's address, as the client reached it
 
 
 _int = P.whole_number  # 2.7 pieces or part 1.5 is a mistake to tell about, not 2 and 1
@@ -201,7 +204,8 @@ def guess(db: Session, site: _Site, args: dict) -> dict:
 @tool("list_locations", "List storage locations", "All storage locations: id, path and how many parts are there.")
 def list_locations(db: Session, site: _Site, args: dict) -> list:
     counts = L.location_counts(db)
-    return [{"id": loc.id, "path": loc.path, "parts": counts.get(loc.id, 0), "description": loc.description or None}
+    return [{"id": loc.id, "path": loc.path, "parts": counts.get(loc.id, 0), "description": loc.description or None,
+             "has_photo": bool(loc.photo)}
             for loc in L.all_locations(db)]
 
 
@@ -292,9 +296,30 @@ def update_location(db: Session, site: _Site, args: dict) -> dict:
 def add_photo(db: Session, site: _Site, args: dict) -> dict:
     p = _part(db, args["id"])
     if p.photo and args.get("replace") is not True:
-        raise ValidationError(_("The part already has a photo: ask the user, and pass replace=true to replace it"))
+        raise ValidationError(_("There is a photo already: ask the user, and pass replace=true to replace it"))
     files.save_photo(db, p, files.download_photo(str(args["url"])))
     return {"id": p.id, "name": p.name, "photo_url": part_out(p, site)["photo_url"]}
+
+
+@tool("photo_upload_link", "Get a link to upload a photo",
+      "For a photo the user has (sent in the chat, on the phone, in a file): a one-time link that adds it to one part "
+      "(id) or one storage location (location). If you can run commands and have the file, send it yourself: "
+      "curl -F photo=@FILE URL. Otherwise give the user the link: they open it and choose the photo. "
+      "For a picture that is on the internet use add_photo. If there is a photo already, ask the user and pass "
+      "replace=true: the old one is gone for good.",
+      {"id": {**INT, "description": "The part's id"},
+       "location": {"type": ["string", "integer"], "description": "Or a storage location: path or id"},
+       "replace": {"type": "boolean", "default": False}}, read_only=False)
+def photo_upload_link(db: Session, site: _Site, args: dict) -> dict:
+    has_part, has_place = args.get("id") not in (None, ""), args.get("location") not in (None, "")
+    if has_part == has_place:
+        raise ValidationError("Give either id (a part) or location")
+    target = _part(db, args["id"]) if has_part else L.resolve_location(db, args["location"])
+    if target.photo and args.get("replace") is not True:
+        raise ValidationError(_("There is a photo already: ask the user, and pass replace=true to replace it"))
+    raw = upload.create_link(db, target, args.get("replace") is True)
+    return {"url": f"{site.own_url}/upload/{raw}", "for": target.name if has_part else target.path,
+            "valid_minutes": upload.MINUTES, "uses": 1}
 
 
 @tool("add_datasheet", "Attach a datasheet", "Download a file (a direct link to a PDF) and attach it to a part.",
@@ -386,7 +411,7 @@ def _text(text: str, error: bool = False) -> dict:
     return {"content": [{"type": "text", "text": text}], "isError": error}
 
 
-def call(name: str, args: dict, site_url: str) -> dict:
+def call(name: str, args: dict, site_url: str, own_url: str = "") -> dict:
     """Runs a tool; a mistake in the data comes back as a tool error Claude can read and fix."""
     t = TOOLS[name]
     missing = [k for k in t.required if args.get(k) in (None, "") and not (k == "location" and k in args)]
@@ -395,7 +420,7 @@ def call(name: str, args: dict, site_url: str) -> dict:
     with SessionLocal() as db:
         try:
             P.low_stock_limit(db)  # this may be a process of its own: the limit is changed in the site's one
-            out = t.fn(db, _Site(site_url), args)
+            out = t.fn(db, _Site(site_url, own_url), args)
         except ValidationError as e:
             db.rollback()
             return _text(str(e), True)

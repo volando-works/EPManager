@@ -6,21 +6,22 @@ import re
 
 from fastapi import APIRouter
 
-from . import oauth, server
+from . import oauth, server, upload
 
 router = APIRouter(include_in_schema=False)
 
 
 class _HideKeys(logging.Filter):
-    """The access log must not keep the keys of personal addresses (/mcp/<key>)."""
-    KEY = re.compile(r"/mcp/[^/?\s]+")
+    """The access log must not keep the keys of personal addresses (/mcp/<key>) and of upload links."""
+    KEY = re.compile(r"/(mcp|upload)/[^/?\s]+")
 
     def filter(self, record):
         if isinstance(record.args, tuple):
-            record.args = tuple(self.KEY.sub("/mcp/***", a) if isinstance(a, str) else a for a in record.args)
+            record.args = tuple(self.KEY.sub(r"/\1/***", a) if isinstance(a, str) else a for a in record.args)
         return True
 
 
 logging.getLogger("uvicorn.access").addFilter(_HideKeys())
 router.include_router(oauth.router)
 router.include_router(server.router)
+router.include_router(upload.router)

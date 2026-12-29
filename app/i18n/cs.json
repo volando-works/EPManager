@@ -1185,7 +1185,16 @@
  "{got}, but {need} is needed": "{got}, ale potřeba je {need}",
  "Or a link to the photo": "Nebo odkaz na fotku",
  "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "Odkaz vede na webovou stránku, ne na obrázek. Otevřete samotný obrázek a zkopírujte jeho adresu.",
- "The part already has a photo: ask the user, and pass replace=true to replace it": "Součástka už má fotku: zeptejte se uživatele a pro nahrazení předejte replace=true",
+ "There is a photo already: ask the user, and pass replace=true to replace it": "Fotka už existuje: zeptejte se uživatele a předejte replace=true, aby se nahradila",
  "move parts, create storage locations and change their descriptions": "přesouvat součástky, vytvářet umístění a měnit jejich popis",
- "attach a datasheet or a photo from a link": "přiložit datasheet nebo fotku z odkazu"
+ "attach a datasheet or a photo from a link": "přiložit datasheet nebo fotku z odkazu",
+ "Choose a photo": "Vyberte fotku",
+ "It works once and for {n} minutes. Ask the assistant for a new one.": "Funguje jednou a po dobu {n} min. Požádejte asistenta o nový.",
+ "The link works once.": "Odkaz funguje jednou.",
+ "The new photo will replace the one that is there.": "Nová fotka nahradí tu stávající.",
+ "The photo is saved": "Fotka je uložena",
+ "There is a photo already, and this link is not for replacing it": "Fotka už existuje a tento odkaz neslouží k jejímu nahrazení",
+ "This link has ended": "Tento odkaz už neplatí",
+ "You can close this page.": "Tuto stránku můžete zavřít.",
+ "give you a one-time link to add your own photo to a part or a storage location": "dát vám jednorázový odkaz pro přidání vlastní fotky k součástce nebo umístění"
 }

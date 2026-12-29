@@ -135,8 +135,12 @@ accepted: to change the inventory from a program, use the MCP server below. Mess
 An AI assistant that speaks MCP (Claude, ChatGPT and others) can search and fill in the
 inventory itself, on the computer or on the phone: "got 100 pcs 10k 0805, put them in drawer 3".
 The MCP server can search, show a part and a category's fields, create and change parts, add, take or recount the
-stock, move parts, create locations and change their descriptions, attach a datasheet or a photo by a link, and check a board's parts list and take it from
-stock for N boards. It cannot delete anything.
+stock, move parts, create locations and change their descriptions, attach a datasheet or a photo by a link, and
+check a board's parts list and take it from stock for N boards. It cannot delete anything.
+
+A photo from the chat cannot go through MCP as a file. Ask the assistant to add it, and it gives a link that works
+once, for 15 minutes, for that one part or location: open it and choose the photo. An assistant that can run commands
+(Claude Code) sends a file from the disk there by itself.
 
 **On the computer**, in the home network, a program connects to the site itself: it serves `/mcp` too. Add
 `http://<host>/mcp` as an MCP server of the HTTP (Streamable HTTP) type, e.g. in Claude Code

@@ -1170,7 +1170,16 @@
  "{got}, but {need} is needed": "{got}, mais il faut {need}",
  "Or a link to the photo": "Ou un lien vers la photo",
  "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "Le lien mène à une page web, pas à une image. Ouvrez l'image elle-même et copiez son adresse.",
- "The part already has a photo: ask the user, and pass replace=true to replace it": "Le composant a déjà une photo : demandez à l'utilisateur et passez replace=true pour la remplacer",
+ "There is a photo already: ask the user, and pass replace=true to replace it": "Il y a déjà une photo : demandez à l’utilisateur et passez replace=true pour la remplacer",
  "move parts, create storage locations and change their descriptions": "déplacer des composants, créer des emplacements et modifier leur description",
- "attach a datasheet or a photo from a link": "joindre une fiche technique ou une photo depuis un lien"
+ "attach a datasheet or a photo from a link": "joindre une fiche technique ou une photo depuis un lien",
+ "Choose a photo": "Choisissez une photo",
+ "It works once and for {n} minutes. Ask the assistant for a new one.": "Il fonctionne une seule fois et pendant {n} minutes. Demandez-en un nouveau à l’assistant.",
+ "The link works once.": "Le lien fonctionne une seule fois.",
+ "The new photo will replace the one that is there.": "La nouvelle photo remplacera celle qui existe.",
+ "The photo is saved": "La photo est enregistrée",
+ "There is a photo already, and this link is not for replacing it": "Il y a déjà une photo, et ce lien ne permet pas de la remplacer",
+ "This link has ended": "Ce lien n’est plus valable",
+ "You can close this page.": "Vous pouvez fermer cette page.",
+ "give you a one-time link to add your own photo to a part or a storage location": "vous donner un lien à usage unique pour ajouter votre propre photo à un composant ou à un emplacement"
 }

@@ -1170,7 +1170,16 @@
  "{got}, but {need} is needed": "{got}, gereken: {need}",
  "Or a link to the photo": "Veya fotoğraf bağlantısı",
  "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "Bağlantı bir resme değil, web sayfasına gidiyor. Resmin kendisini açıp adresini kopyalayın.",
- "The part already has a photo: ask the user, and pass replace=true to replace it": "Parçanın zaten fotoğrafı var: kullanıcıya sorun ve değiştirmek için replace=true gönderin",
+ "There is a photo already: ask the user, and pass replace=true to replace it": "Zaten bir fotoğraf var: kullanıcıya sorun ve değiştirmek için replace=true gönderin",
  "move parts, create storage locations and change their descriptions": "parçaları taşımak, konum oluşturmak ve açıklamalarını değiştirmek",
- "attach a datasheet or a photo from a link": "bağlantıdan datasheet veya fotoğraf eklemek"
+ "attach a datasheet or a photo from a link": "bağlantıdan datasheet veya fotoğraf eklemek",
+ "Choose a photo": "Fotoğraf seçin",
+ "It works once and for {n} minutes. Ask the assistant for a new one.": "Bir kez ve {n} dakika boyunca çalışır. Asistandan yenisini isteyin.",
+ "The link works once.": "Bağlantı bir kez çalışır.",
+ "The new photo will replace the one that is there.": "Yeni fotoğraf mevcut olanın yerini alacak.",
+ "The photo is saved": "Fotoğraf kaydedildi",
+ "There is a photo already, and this link is not for replacing it": "Zaten bir fotoğraf var ve bu bağlantı onu değiştirmek için değil",
+ "This link has ended": "Bu bağlantı artık geçerli değil",
+ "You can close this page.": "Bu sayfayı kapatabilirsiniz.",
+ "give you a one-time link to add your own photo to a part or a storage location": "bir parçaya veya konuma kendi fotoğrafınızı eklemeniz için size tek kullanımlık bir bağlantı vermek"
 }

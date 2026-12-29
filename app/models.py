@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, delete, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -225,3 +225,23 @@ class OAuthToken(Base):
     data: Mapped[dict] = mapped_column(JSON, default=dict)  # code: redirect_uri, code_challenge
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
+class UploadLink(Base):
+    """A one-time link to add a photo to one part or location (app/mcp/upload.py). Only a hash is kept."""
+    __tablename__ = "upload_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[str] = mapped_column(String(8))  # part | location
+    target_id: Mapped[int] = mapped_column(Integer)
+    replace: Mapped[bool] = mapped_column(Boolean, default=False)
+    password_fp: Mapped[str] = mapped_column(String(32))
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+@event.listens_for(Part, "after_delete")
+@event.listens_for(Location, "after_delete")
+def _end_upload_links(_mapper, conn, owner):
+    """SQLite may give the id of the last deleted part to the next one: the link must not go over to it."""
+    kind = "part" if isinstance(owner, Part) else "location"
+    conn.execute(delete(UploadLink).where(UploadLink.kind == kind, UploadLink.target_id == owner.id))

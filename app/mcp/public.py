@@ -1,5 +1,6 @@
 """The MCP server alone, for the internet (Tailscale Funnel). Nothing of the site is here: only /mcp, the login
-page that allows a client, and the static files that page uses. The site itself stays in the home network.
+page that allows a client, the page of a one-time photo link, and the static files those pages use.
+The site itself stays in the home network.
 
     uvicorn app.mcp.public:app --port 8001 --proxy-headers --forwarded-allow-ips=127.0.0.1,172.16.0.0/12
 

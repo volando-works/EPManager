@@ -49,7 +49,7 @@ async def _handle(request: Request, msg) -> dict | None:
         if not isinstance(args, dict):
             return _reply(msg_id, error=(-32602, "arguments must be an object"))
         site = SITE_URL or str(request.base_url)
-        return _reply(msg_id, await run_in_threadpool(call, name, args, site))
+        return _reply(msg_id, await run_in_threadpool(call, name, args, site, oauth.base_url(request)))
     return _reply(msg_id, error=(-32601, f"Method not found: {method}"))
 
 

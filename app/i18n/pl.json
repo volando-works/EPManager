@@ -1185,7 +1185,16 @@
  "{got}, but {need} is needed": "{got}, a potrzeba {need}",
  "Or a link to the photo": "Albo link do zdjęcia",
  "The link leads to a web page, not a picture. Open the picture itself and copy its address.": "Link prowadzi do strony internetowej, a nie do obrazu. Otwórz sam obraz i skopiuj jego adres.",
- "The part already has a photo: ask the user, and pass replace=true to replace it": "Część ma już zdjęcie: zapytaj użytkownika i podaj replace=true, aby je zastąpić",
+ "There is a photo already: ask the user, and pass replace=true to replace it": "Zdjęcie już jest: zapytaj użytkownika i przekaż replace=true, aby je zastąpić",
  "move parts, create storage locations and change their descriptions": "przenosić części, tworzyć miejsca i zmieniać ich opis",
- "attach a datasheet or a photo from a link": "dołączyć kartę katalogową lub zdjęcie z linku"
+ "attach a datasheet or a photo from a link": "dołączyć kartę katalogową lub zdjęcie z linku",
+ "Choose a photo": "Wybierz zdjęcie",
+ "It works once and for {n} minutes. Ask the assistant for a new one.": "Działa raz i przez {n} min. Poproś asystenta o nowy.",
+ "The link works once.": "Link działa raz.",
+ "The new photo will replace the one that is there.": "Nowe zdjęcie zastąpi obecne.",
+ "The photo is saved": "Zdjęcie zapisane",
+ "There is a photo already, and this link is not for replacing it": "Zdjęcie już jest, a ten link nie służy do jego zastąpienia",
+ "This link has ended": "Ten link już nie działa",
+ "You can close this page.": "Możesz zamknąć tę stronę.",
+ "give you a one-time link to add your own photo to a part or a storage location": "dać ci jednorazowy link do dodania własnego zdjęcia części lub miejsca"
 }

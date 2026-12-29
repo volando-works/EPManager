@@ -44,23 +44,26 @@ def _store_photo(data: bytes, name: str) -> str:
     return f"photos/{name}.jpg"
 
 
-def save_photo(db: Session, part: Part, data: bytes) -> Part:
-    path = _store_photo(data, f"{part.id}-{secrets.token_hex(4)}")
-    old = part.photo
-    part.photo = path
+def store_photo(owner: Part | Location, data: bytes) -> str:
+    """Only the files (this takes seconds for a large photo); set_photo() then makes them the owner's photo."""
+    return _store_photo(data, f"{'loc' if isinstance(owner, Location) else ''}{owner.id}-{secrets.token_hex(4)}")
+
+
+def set_photo(db: Session, owner: Part | Location, path: str) -> None:
+    old = owner.photo
+    owner.photo = path
     db.commit()
     if old:
         _remove_photo(old)
+
+
+def save_photo(db: Session, part: Part, data: bytes) -> Part:
+    set_photo(db, part, store_photo(part, data))
     return part
 
 
 def save_location_photo(db: Session, loc: Location, data: bytes) -> Location:
-    path = _store_photo(data, f"loc{loc.id}-{secrets.token_hex(4)}")
-    old = loc.photo
-    loc.photo = path
-    db.commit()
-    if old:
-        _remove_photo(old)
+    set_photo(db, loc, store_photo(loc, data))
     return loc
 
 
