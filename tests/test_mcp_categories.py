@@ -187,5 +187,21 @@ def test_no_two_categories_with_one_name_side_by_side():
     ok("update_category", category="tw", name="TWIN")  # its own name in another case
 
 
+def test_empty_fields_are_told_but_not_required():
+    out = ok("create_part", category="bjt", name="Reminder part", attrs={"polarity": "NPN"})
+    empty = {f["key"]: f for f in out["empty_fields"]}
+    assert out["created"] and "polarity" not in empty and "TO-92" in empty["package"]["choices"]
+    assert empty["vceo"] == {"key": "vceo", "name": empty["vceo"]["name"], "kind": "number", "unit": "V"}
+    assert "ask the user" in out["empty_fields_hint"]
+    out = ok("update_part", id=out["part"]["id"], attrs={"package": "TO-92"})
+    assert "package" not in {f["key"] for f in out["empty_fields"]}
+    # everything is filled, a "no" and a zero too: nothing to remind of
+    ok("create_category", name="Reminder", slug="rem")
+    ok("update_category", category="rem", add_fields=[{"key": "b", "name": "B", "kind": "bool"},
+                                                      {"key": "n", "name": "N", "kind": "number"}])
+    out = ok("create_part", category="rem", name="Full", attrs={"b": False, "n": 0})
+    assert "empty_fields" not in out and "empty_fields_hint" not in out
+
+
 def test_nothing_can_be_deleted():
     assert not [t for t in TOOLS if "delete" in t or "remove" in t]

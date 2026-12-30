@@ -34,6 +34,10 @@ a second card. create_part refuses a likely duplicate and shows it; pass allow_d
 it is a different part.
 - For a new part pick the most specific category (list_categories, or guess_category from the name) and fill its \
 fields by the keys from get_category. Values may be written as people write them: 4k7, 100n, 2u2, 1/4, 0805.
+- Try to fill every field of the category, the package above all: from what the user said, the marking (NE555P is \
+DIP-8) and what you know of the part's datasheet. create_part and update_part return empty_fields: fill what you can \
+with update_part, ask the user about the package if it does not follow from the marking, and leave the rest empty. \
+Never guess a value.
 - Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks. \
 update_location renames one or changes its description (what is kept there): a description replaces the whole text, \
 so keep what should stay.
@@ -145,6 +149,19 @@ def _brief(p: Part, site: _Site) -> dict:
     return out
 
 
+def _empty_fields(p: Part) -> dict:
+    """The fields of the category without a value. Nothing is required on the site; this only reminds the assistant."""
+    empty = [a for a in p.category.fields if (p.attrs or {}).get(a.key) in (None, "")]
+    if not empty:
+        return {}
+    return {"empty_fields": [{"key": a.key, "name": a.name, "kind": a.kind}
+                             | ({"unit": a.unit} if a.unit else {})
+                             | ({"choices": a.choice_list} if a.choice_list else {}) for a in empty],
+            "empty_fields_hint": "Fill those you know for sure from the marking or the datasheet (update_part). If the "
+                                 "package is among them and does not follow from the marking, ask the user. Do not guess; "
+                                 "the rest may stay empty."}
+
+
 S = {"type": "string"}
 INT = {"type": "integer"}
 PART_FIELDS = {
@@ -165,7 +182,8 @@ PART_FIELDS = {
     "kicad_footprint": {**S, "description": "KiCad footprint, e.g. 'Package_DIP:DIP-8_W7.62mm'"},
     "attrs": {"type": "object", "additionalProperties": True,
               "description": "Field values by key from get_category, e.g. {'resistance': '4k7', 'power': '1/4', "
-                             "'package': '0805'}; in update_part an empty value removes the field"},
+                             "'package': '0805'}. Fill all that are known, the package above all; in update_part an empty "
+                             "value removes the field"},
 }
 
 
@@ -255,7 +273,8 @@ def list_locations(db: Session, site: _Site, args: dict) -> list:
 @tool("create_part", "Create a part",
       "Add a new part. If a part with the same name or marking (and nothing telling them apart) exists, nothing "
       "is created and the existing ones are returned: then change their quantity instead, or repeat with "
-      "allow_duplicate=true if the user says it is a different part.",
+      "allow_duplicate=true if the user says it is a different part. Give attrs too: get_category lists the fields."
+      " Those left empty come back in empty_fields.",
       {**PART_FIELDS, "allow_duplicate": {"type": "boolean", "default": False}}, ["category", "name"], read_only=False)
 def create_part(db: Session, site: _Site, args: dict) -> dict:
     data = _data(args)
@@ -272,7 +291,8 @@ def create_part(db: Session, site: _Site, args: dict) -> dict:
                     "reason": "Looks like a part that is already there; adjust its quantity, or pass allow_duplicate",
                     "existing": [_brief(m.part, site) | {"sure": m.sure} for m in same]}
     p = P.create_part(db, data, note=P.NOTE_CREATED_API)
-    return {"created": True, "part": part_out(_part(db, p.id), site, full=True)}
+    p = _part(db, p.id)
+    return {"created": True, "part": part_out(p, site, full=True), **_empty_fields(p)}
 
 
 @tool("update_part", "Update a part", "Change only the fields given. A quantity set here goes to the stock log as "
@@ -280,7 +300,8 @@ def create_part(db: Session, site: _Site, args: dict) -> dict:
 def update_part(db: Session, site: _Site, args: dict) -> dict:
     p = _part(db, args["id"])
     P.update_part(db, p, _data(args), partial=True)
-    return part_out(_part(db, p.id), site, full=True)
+    p = _part(db, p.id)
+    return {**part_out(p, site, full=True), **_empty_fields(p)}
 
 
 @tool("adjust_stock", "Add or take pieces", "Add (+100) or take (-3) pieces, with a note for the stock log "
