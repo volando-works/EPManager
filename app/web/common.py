@@ -132,7 +132,7 @@ templates.env.globals.update(
     unit_label=units.unit_label, common_units=units.COMMON_UNITS,
     note_label=parts.note_label,
     ATTR_KINDS=ATTR_KINDS,
-    pkg_img=packages.image_url, pkg_note=packages.note, pkg_groups=packages.picker,
+    pkg_img=packages.image_url, pkg_note=packages.note, pkg_names=packages.other_names, pkg_groups=packages.picker,
     kicad_symbol=kicad.symbol_of, kicad_footprint=kicad.footprint_of,
     kicad_auto_symbol=kicad.auto_symbol, kicad_auto_footprint=kicad.auto_footprint,
     THEMES=THEMES, max_upload_mb=MAX_UPLOAD_MB, max_depth=MAX_DEPTH,

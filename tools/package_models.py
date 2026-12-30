@@ -162,7 +162,7 @@ FOLDERS = [
     ("crystals", ("xtal-", "hc49", "osc-")),
     ("ics", ("dip-", "sip-", "soic-", "esop-", "ssop-", "tssop", "msop", "sop-", "smdip-", "dfn-", "qfn", "lqfp",
              "tqfp-", "plcc-", "bga", "tsot-", "sot-23-", "sot-353", "to-220-5", "to-263-5")),
-    ("transistors", ("to-", "sot-", "dpak", "d2pak", "pqfn")),
+    ("transistors", ("kt-", "tumt", "psop", "atv", "to-", "sot-", "dpak", "d2pak", "pqfn")),
 ]
 
 

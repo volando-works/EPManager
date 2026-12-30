@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from .. import units
 from ..i18n import _
 from ..models import Part
-from .kicad import _is, _num, _package, _slugs, footprint_of
+from .kicad import FOOTPRINTS, _is, _num, _package, _slugs, footprint_of
+from .packages import ALIASES
 from .search.normalize import compact, norm
 
 MAX_OFFERS = 8  # cards offered on a line besides the ones that fit for sure
@@ -81,7 +82,9 @@ _SAME_CASE = {"PDIP": "DIP", "SO": "SOIC", "HSOIC": "ESOP", "ESOIC": "ESOP", "LQ
 _SAME_BODY = {"TO252-3": "TO252", "TO252-2": "TO252", "TO263-2": "TO263", "TO263-3": "TO263", "SOT23-3": "SOT23",
               "SOT223-3": "SOT223", "SOT89-3": "SOT89", "TO220-3": "TO220", "TO92-3": "TO92", "TO247-3": "TO247",
               "TO126-3": "TO126", "DO214AC": "SMA", "DO214AA": "SMB", "DO214AB": "SMC", "SOT25": "SOT23-5",
-              "SOT26": "SOT23-6"}
+              "SOT26": "SOT23-6", "TO5-3": "TO5", "TO8-3": "TO8", "TO18-3": "TO18", "TO39-3": "TO39", "TO46-3": "TO46",
+              "TO52-3": "TO52", "TO72-4": "TO72", "TO218-3": "TO218", "TO226": "TO92L", "TO226AE": "TO92L", "TO226AA": "TO92", "SOT428": "TO252", "TO220F-3": "TO220F",
+              "TO220FN": "TO220F", "TO220FM": "TO220F"}
 
 
 def body(footprint: str, kind: str = "") -> tuple:
@@ -91,6 +94,8 @@ def body(footprint: str, kind: str = "") -> tuple:
     if not name:
         return ()
     up = re.sub(r"(?<![A-Z\d])D2PAK", "TO-263", re.sub(r"(?<![A-Z\d])DPAK", "TO-252", name.upper()))
+    for sc, sot in (("59", "346"), ("74A(?:-5)?", "23-5"), ("74(?:-6)?", "457"), ("75A?", "416")):  # KiCad names some pads by JEITA
+        up = re.sub(rf"(?<![A-Z\d])SC-?{sc}(?![\dA-Z])", f"SOT-{sot}", up)
     size = _SIZE.search(name)
     size = tuple(sorted((float(size[1]), float(size[2])))) if size else None
     if kind == "d" and (m := re.search(r"(?<![A-Z])(SM[ABC])(?![A-Z])", up)):
@@ -99,6 +104,8 @@ def body(footprint: str, kind: str = "") -> tuple:
         m = re.search(r"DIN\d{4}", up)
         return (m[0], None) if m else ("AXIAL", size)
     case = _CASE.search(up)
+    if not case and (pads := FOOTPRINTS.get(ALIASES.get(re.sub(r"[^a-z0-9]", "", name.lower()), ""))):
+        return body(pads, kind)  # another name of a known package: "UMT3" and "SC-70" are SOT-323
     if not case and kind in ("", "r", "c", "l", "d", "led", "fb") and (m := _CHIP.search(up)):
         return m[1], None
     if case:

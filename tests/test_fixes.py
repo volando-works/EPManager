@@ -592,7 +592,10 @@ def test_transistor_packages_upgrade_and_images():
     from app.domain import packages as P
     from app.models import AttributeDef
     from app.seed import TR_PKG, choice_upgrades, seed
-    old = next(k for k, v in choice_upgrades().items() if v == TR_PKG)
+    olds = [k for k, v in choice_upgrades().items() if v == TR_PKG]
+    assert olds[-1].startswith("TO-92\nTO-18\n") and olds[-1].count("\n") == 24  # the list of the previous version
+    assert set(olds[-1].split("\n")) < set(TR_PKG.split("\n"))
+    old = olds[0]
     with SessionLocal() as db:
         from sqlalchemy import select
         bjt_pkg = next(a for a in db.scalars(select(AttributeDef).where(AttributeDef.key == "package"))
@@ -602,6 +605,11 @@ def test_transistor_packages_upgrade_and_images():
         seed(db)
         db.refresh(bjt_pkg)
         assert bjt_pkg.choices == TR_PKG and "SOT-323 (SC-70)" in bjt_pkg.choice_list
+        bjt_pkg.choices = olds[-1].replace("\n", "\r\n")  # the category was once saved in the form
+        db.commit()
+        seed(db)
+        db.refresh(bjt_pkg)
+        assert bjt_pkg.choices == TR_PKG
         bjt_pkg.choices = "TO-92\nMy package"  # changed by hand: left alone
         db.commit()
         seed(db)
@@ -611,6 +619,50 @@ def test_transistor_packages_upgrade_and_images():
         db.commit()
     for v in TR_PKG.split("\n"):
         assert P.image_url(v), v
+
+
+def test_to92s_is_not_to92():
+    from app.domain import kicad, pick
+    from app.domain import packages as P
+    for typed in ("TO-92S", "to92s", "TO 92 S"):
+        assert P.image_url(typed).endswith("/to-92s.png"), typed
+    assert P.image_url("TO-92").endswith("/to-92.png") and P.note("TO-92S")
+    assert kicad.FOOTPRINTS["to-92s"] == "Package_TO_SOT_THT:TO-92S"
+    assert pick.body("Package_TO_SOT_THT:TO-92S") == pick.body("TO-92S") != pick.body("Package_TO_SOT_THT:TO-92_Inline")
+
+
+def test_old_and_rare_transistor_packages():
+    from app.domain import kicad, pick
+    from app.domain import packages as P
+    from app.seed import TR_PKG
+    rare = next(values for title, values in P.CATALOG if title == "Transistors: old and rare packages")
+    assert len(rare) == 21 and set(rare) <= set(TR_PKG.split("\n"))
+    for v in rare:
+        assert P.image_url(v).endswith(f"/{v.lower()}.png") and P.note(v), v
+    groups = P.picker(None, TR_PKG.split("\n"))
+    assert groups[0][1][:3] == ["TO-92", "TO-92S", "TO-18"] and groups[1][1] == rare  # the usual ones come first
+    assert P.image_url("КТ-13").endswith("/kt-13.png")
+    assert P.image_url("TO-226AA").endswith("/to-92.png") and P.image_url("TO-92L").endswith("/to-226.png")
+    for v in ("TO-5", "TO-8", "TO-46", "TO-52", "TO-72", "TO-218", "TO-226"):  # a BOM line from KiCad fits the part
+        assert pick.body(kicad.FOOTPRINTS[v.lower()]) == pick.body(v), v
+    for v in ("SOT-416", "SOT-723", "SOT-553", "SOT-563", "SOT-346", "SOT-457"):
+        assert P.image_url(v).endswith(f"/{v.lower()}.png") and P.note(v), v
+        assert pick.body(kicad.FOOTPRINTS[v.lower()])[0] == pick.body(v)[0], v
+    for rohm, usual in {"UMT3": "SOT-323", "umt6": "SOT-363", "SST3": "SOT-23", "MPT3": "SOT-89", "CPT3": "DPAK", "LPTS": "D2PAK",
+                        "SOP8": "SO-8", "TO-220FN": "TO-220F", "SPT": "TO-92S", "VMT3": "SOT-723", "EMT6": "SOT-563",
+                        "SMT3": "SC-59", "SC-74": "SOT-457", "SC-75A": "SOT-416"}.items():
+        assert P.image_url(rohm) == P.image_url(usual) != "", rohm
+        if rohm != "SOP8":  # there are wide SOP-8 too
+            assert pick._same_body(pick.body(rohm), pick.body(kicad.FOOTPRINTS[P.image_name(usual)])), rohm
+    assert pick.body("SC-74A-5_1.55x2.9mm_P0.95mm") == pick.body("SMT5") == pick.body("SOT-23-5")
+    from types import SimpleNamespace as NS
+    from app.models import Category
+    for slug, pads in (("transistors", "Package_TO_SOT_THT:TO-5-3"), ("opamps", "")):  # an op amp in TO-5 has 8 leads
+        cat = Category(name=slug, slug=slug)
+        assert kicad.auto_footprint(NS(attrs={"package": "TO-5"}, category=cat)) == pads
+    assert "umt3" in P.other_names("SOT-323 (SC-70)").split() and P.other_names("My package") == ""
+    assert pick.body("SC-74A")[0] != pick.body("SC-74")[0] and pick.body("SOT-523") != pick.body("SOT-416")
+    assert pick.body("TO-52") != pick.body("TO-5") and pick.body("TO-226") != pick.body("TO-92")
 
 
 def test_ic_packages():

@@ -314,10 +314,11 @@ function initPackagePickers(root) {
     const search = dlg.querySelector("[data-pkg-search]");
     const custom = dlg.querySelector("[data-pkg-custom]");
     const tiles = [...dlg.querySelectorAll(".pkg-tile")];
+    const named = (t, name) => name && t.dataset.names.split(" ").includes(name);  // "UMT3" is SOT-323
     const sync = () => {
       const tile = tiles.find((t) => norm(t.dataset.value) === norm(input.value));
       tiles.forEach((t) => t.classList.toggle("on", t === tile));
-      const img = tile?.dataset.img || "";
+      const img = (tile || tiles.find((t) => named(t, norm(input.value))))?.dataset.img || "";
       thumb.hidden = !img;
       if (img) thumb.querySelector("img").src = img;
     };
@@ -334,7 +335,8 @@ function initPackagePickers(root) {
       dlg.querySelectorAll(".pkg-group").forEach((g) => {
         let shown = 0;
         g.querySelectorAll(".pkg-tile").forEach((t) => {
-          const ok = !q || norm(t.dataset.value + " " + (t.querySelector("small")?.textContent || "")).includes(q);
+          const ok = !q || norm(t.dataset.value + " " + (t.querySelector("small")?.textContent || "")).includes(q)
+            || t.dataset.names.split(" ").some((n) => n.startsWith(q));
           t.hidden = !ok;
           shown += ok ? 1 : 0;
         });
@@ -362,7 +364,8 @@ function initPackagePickers(root) {
       e.preventDefault();  // otherwise Enter would submit the whole part form
       if (e.target === custom && custom.value.trim()) choose(custom.value.trim());
       if (e.target === search) {
-        const first = tiles.find((t) => !t.hidden && !t.closest(".pkg-group").hidden);
+        const q = norm(search.value), open = tiles.filter((t) => !t.hidden && !t.closest(".pkg-group").hidden);
+        const first = open.find((t) => norm(t.dataset.value) === q) || open.find((t) => named(t, q)) || open[0];
         if (first) choose(first.dataset.value);
         else if (search.value.trim()) choose(search.value.trim());
       }

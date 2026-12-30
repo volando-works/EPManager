@@ -24,7 +24,10 @@ def cat(name, slug, icon="", attrs=(), children=()):
 
 # ---- typical package lists ----
 SMD_CHIP = "0201\n0402\n0603\n0805\n1206\n1210\n2010\n2512"
-TR_PKG = "TO-92\nTO-18\nTO-39\nTO-126\nTO-220\nTO-220F\nIPAK (TO-251)\nI2PAK (TO-262)\nTO-247\nTO-247-4\nTO-3P\nTO-264\nTO-3\nSOT-23\nSOT-323 (SC-70)\nSOT-523\nSOT-23-5\nSOT-23-6\nSOT-363 (SC-88)\nSOT-89\nSOT-223\nDPAK (TO-252)\nD2PAK (TO-263)\nSO-8\nDFN/PowerPAK"
+TR_PKG = ("TO-92\nTO-92S\nTO-18\nTO-39\nTO-126\nTO-220\nTO-220F\nIPAK (TO-251)\nI2PAK (TO-262)\nTO-247\nTO-247-4\nTO-3P\nTO-264\nTO-3\nSOT-23\nSOT-323 (SC-70)\nSOT-523\n"
+          "SOT-416 (SC-75)\nSOT-723\nSOT-553\nSOT-563\nSOT-346 (SC-59)\nSOT-457 (SC-74)\n"
+          "SOT-23-5\nSOT-23-6\nSOT-363 (SC-88)\nSOT-89\nSOT-223\nDPAK (TO-252)\nD2PAK (TO-263)\nSO-8\nDFN/PowerPAK\n"
+          "TO-5\nTO-8\nTO-36\nTO-46\nTO-52\nTO-66\nTO-72\nTO-202\nTO-218\nTO-226\nTO-254\nTO-257\nTO-258\nTO-259\nTO-267\nKT-13\nTUMT3\nTUMT5\nTUMT6\nPSOP8S\nATV")
 IC_PKG = "DIP-8\nDIP-14\nDIP-16\nDIP-18\nDIP-20\nDIP-24\nDIP-24W\nDIP-28\nDIP-40\nSIP-9\nSOIC-8\nESOP-8\nSOIC-14\nSOIC-16\nSOIC-20\nSOIC-16W\nSOIC-18W\nSOIC-24W\nSOIC-28W\nSSOP-16\nSSOP-20\nSSOP-28\nTSSOP-8\nTSSOP-14\nTSSOP-16\nTSSOP-20\nTSSOP-24\nTSSOP-28\nMSOP-8\nMSOP-10\nSOT-23-5\nSOT-23-6\nSOT-23-8\nTSOT-23-5\nTSOT-23-6\nSOT-353 (SC-70-5)\nSOT-363 (SC-88)\nDFN-8\nQFN-16\nQFN-20\nQFN-24\nQFN-28\nQFN-32\nQFN-40\nQFN-48\nQFN-56\nQFN-64\nLQFP-32\nLQFP-44\nLQFP-48\nLQFP-64\nLQFP-100\nLQFP-144\nTQFP-32\nTQFP-44\nTQFP-48\nTQFP-64\nTQFP-100\nPLCC-28\nPLCC-44\nBGA\nTO-92\nTO-220\nTO-220-5\nTO-263-5\nModule"
 REG_PKG = "TO-92\nTO-220\nTO-220-5\nTO-263\nTO-263-5\nSOT-23\nSOT-23-5\nTSOT-23-5\nTSOT-23-6\nSOT-89\nSOT-223\nDPAK (TO-252)\nSOIC-8\nESOP-8\nMSOP-8\nDFN-8\nModule"
 DIODE_PKG = "DO-35\nDO-41\nDO-201\nSOD-123\nSOD-323\nSOD-80 (MiniMELF)\nSMA\nSMB\nSMC\nTO-220\nSOT-23"
@@ -365,6 +368,7 @@ def choice_upgrades() -> dict[str, str]:
         "DIP-8\nDIP-14\nDIP-16\nDIP-18\nDIP-20\nDIP-28\nDIP-40\nSOIC-8\nSOIC-14\nSOIC-16\nSOIC-20\nTSSOP\nMSOP\nSOT-23-5\nSOT-23-6\nQFN\nQFP/LQFP\nTO-92\nTO-220\nМодуль": ic,
         "TO-92\nTO-220\nTO-263\nSOT-23\nSOT-23-5\nSOT-89\nSOT-223\nDPAK (TO-252)\nSOIC-8\nМодуль": reg,
         "TO-92\nTO-126\nTO-220\nTO-220F\nTO-247\nTO-3P\nSOT-23\nSOT-89\nSOT-223\nDPAK (TO-252)\nD2PAK (TO-263)\nSO-8\nDFN/PowerPAK": tr_pkg,
+        "TO-92\nTO-18\nTO-39\nTO-126\nTO-220\nTO-220F\nIPAK (TO-251)\nI2PAK (TO-262)\nTO-247\nTO-247-4\nTO-3P\nTO-264\nTO-3\nSOT-23\nSOT-323 (SC-70)\nSOT-523\nSOT-23-5\nSOT-23-6\nSOT-363 (SC-88)\nSOT-89\nSOT-223\nDPAK (TO-252)\nD2PAK (TO-263)\nSO-8\nDFN/PowerPAK": tr_pkg,  # without TO-92S and the rare ones
     }
 
 
@@ -404,8 +408,9 @@ def _upgrade(db: Session) -> None:
             if adef.category.slug == slug and adef.choices in old:
                 adef.kind, adef.choices = C, new
     upgrades = choice_upgrades()
-    for adef in db.scalars(select(AttributeDef).where(AttributeDef.choices.in_(list(upgrades)))):
-        adef.choices = upgrades[adef.choices]
+    for adef in db.scalars(select(AttributeDef).where(AttributeDef.choices != "")):
+        # a category saved in the form has its list with \r\n
+        adef.choices = upgrades.get("\n".join(adef.choice_list), adef.choices)
     units_changed = False
     for adef in db.scalars(select(AttributeDef).where(AttributeDef.unit.in_(list(LEGACY_UNITS)))):
         if adef.unit != LEGACY_UNITS[adef.unit]:

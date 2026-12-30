@@ -20,7 +20,7 @@ ALIASES = {
     "sot23": "sot-23", "sot235": "sot-23-5", "sot236": "sot-23-6", "sot89": "sot-89", "sot223": "sot-223",
     "to3": "to-3", "to18": "to-18", "to39": "to-39", "to251": "to-251", "ipak": "to-251", "to262": "to-262",
     "i2pak": "to-262", "to264": "to-264", "to2474": "to-247-4", "sot323": "sot-323", "sc70": "sot-323",
-    "sot363": "sot-363", "sc88": "sot-363", "sc706": "sot-363", "sot523": "sot-523", "sc75": "sot-523",
+    "sot363": "sot-363", "sc88": "sot-363", "sc706": "sot-363", "sot523": "sot-523", "sc75": "sot-416", "sc75a": "sot-416",
     "sot353": "sot-353", "sc705": "sot-353", "esop8": "esop-8", "soic8ep": "esop-8", "soic8pad": "esop-8",
     "dip24w": "dip-24w", "dip24wide": "dip-24w", "sip9": "sip-9", "dfn8": "dfn-8", "bga": "bga",
     "dpak": "dpak", "to252": "dpak", "d2pak": "d2pak", "to263": "d2pak", "dfn": "pqfn", "dfnpowerpak": "pqfn",
@@ -37,16 +37,27 @@ ALIASES = {
     "smdip6": "smdip-6", "so4": "sop-4", "so6": "sop-6", "tsot235": "tsot-23-5", "tsot236": "tsot-23-6",
     "cd32": "l-cd", "cd43": "l-cd", "cd54": "l-cd", "cd": "l-cd",
     "cylinder26": "xtal-2x6", "cylinder38": "xtal-3x8", "циліндр26": "xtal-2x6", "циліндр38": "xtal-3x8",
+    "to226aa": "to-92", "to226ae": "to-226", "to92l": "to-226", "кт13": "kt-13",  # as it is written in Cyrillic
+    # ROHM's names, some with their JEITA or JEDEC twins
+    "vmt3": "sot-723", "emt3": "sot-416", "emt5": "sot-553", "emt6": "sot-563", "umt3": "sot-323", "umt5": "sot-353",
+    "sc88a": "sot-353", "umt6": "sot-363", "smt3": "sot-346", "sc59": "sot-346", "smt5": "sot-23-5", "sc74a": "sot-23-5",
+    "smt6": "sot-457", "sc74": "sot-457", "tsmt3": "sot-346", "tsmt5": "tsot-23-5", "tsmt6": "tsot-23-6", "sst3": "sot-23",
+    "mpt3": "sot-89", "sc62": "sot-89", "cpt3": "dpak", "sc63": "dpak", "sot428": "dpak", "lpts": "d2pak", "sop8": "soic-8",
+    "to220fn": "to-220f", "to220fm": "to-220f", "spt": "to-92s", "sc72": "to-92s",
     "2x6": "xtal-2x6", "3x8": "xtal-3x8",
 }
 
 # the picker's catalog: group → values (as written in the field); words are translated on display
 CATALOG = [
     (N_("SMD chips"), ["0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"]),
-    (N_("Transistors and regulators"), ["TO-92", "TO-18", "TO-39", "TO-126", "TO-220", "TO-220F", "IPAK (TO-251)",
+    (N_("Transistors and regulators"), ["TO-92", "TO-92S", "TO-18", "TO-39", "TO-126", "TO-220", "TO-220F", "IPAK (TO-251)",
                                      "I2PAK (TO-262)", "TO-247", "TO-247-4", "TO-3P", "TO-264", "TO-3", "SOT-23",
-                                     "SOT-323 (SC-70)", "SOT-523", "SOT-89",
+                                     "SOT-323 (SC-70)", "SOT-523", "SOT-416 (SC-75)", "SOT-723", "SOT-553", "SOT-563",
+                                     "SOT-346 (SC-59)", "SOT-457 (SC-74)", "SOT-89",
                                      "SOT-223", "DPAK (TO-252)", "D2PAK (TO-263)", "DFN/PowerPAK"]),
+    (N_("Transistors: old and rare packages"), ["TO-5", "TO-8", "TO-36", "TO-46", "TO-52", "TO-66", "TO-72", "TO-202", "TO-218",
+                                                "TO-226", "TO-254", "TO-257", "TO-258", "TO-259", "TO-267", "KT-13",
+                                                "TUMT3", "TUMT5", "TUMT6", "PSOP8S", "ATV"]),
     (N_("ICs: through-hole"), ["DIP-4", "DIP-6", "DIP-8", "DIP-14", "DIP-16", "DIP-18", "DIP-20", "DIP-24", "DIP-24W", "DIP-28", "DIP-40",
                              "SIP-9", "TO-220-5"]),
     (N_("ICs: SOIC, SSOP, TSSOP"), ["SOIC-8", "ESOP-8", "SOIC-14", "SOIC-16", "SOIC-20", "SOIC-16W", "SOIC-18W", "SOIC-24W", "SOIC-28W",
@@ -68,12 +79,21 @@ CATALOG = [
 CHIP_MM = {"0201": "0.6×0.3", "0402": "1.0×0.5", "0603": "1.6×0.8", "0805": "2.0×1.25", "1206": "3.2×1.6",
            "1210": "3.2×2.5", "2010": "5.0×2.5", "2512": "6.4×3.2"}
 NOTES = {
-    "to-92": N_("3 pins · through-hole"), "to-126": N_("3 pins · through-hole"), "to-220": N_("3 pins · with tab"),
+    "to-92": N_("3 pins · through-hole"), "to-92s": N_("3 pins · through-hole"),
+    "to-126": N_("3 pins · through-hole"), "to-220": N_("3 pins · with tab"),
     "to-220f": N_("insulated"), "to-247": N_("high power"), "to-3p": N_("high power"), "sot-23": N_("3 pins · SMD"),
     "sot-23-5": N_("5 pins · SMD"), "sot-23-6": N_("6 pins · SMD"), "sot-89": N_("3 pins · SMD"), "sot-223": N_("4 pins · SMD"),
     "to-3": N_("metal · high power"), "to-18": N_("metal · small"), "to-39": N_("metal"), "to-251": N_("through-hole DPAK"),
     "to-262": N_("through-hole D2PAK"), "to-264": N_("very high power"), "to-247-4": N_("4 pins"), "sot-323": N_("3 pins · small"),
-    "sot-363": N_("6 pins · small"), "sot-523": N_("3 pins · smallest"),
+    "sot-363": N_("6 pins · small"), "sot-523": N_("3 pins · small"),
+    "sot-416": N_("3 pins · small"), "sot-723": N_("3 pins · smallest"), "sot-553": N_("5 pins · SMD"), "sot-563": N_("6 pins · small"),
+    "sot-346": N_("3 pins · SMD"), "sot-457": N_("6 pins · SMD"), "tumt3": N_("3 pins · SMD"), "tumt5": N_("5 pins · SMD"),
+    "tumt6": N_("6 pins · SMD"), "psop8s": N_("8 pins · SMD"), "atv": N_("3 pins · through-hole"),
+    "to-5": N_("metal"), "to-8": N_("metal"), "to-36": N_("metal · high power"), "to-46": N_("metal · small"),
+    "to-52": N_("metal · small"), "to-66": N_("metal · high power"), "to-72": N_("4 pins"), "to-202": N_("3 pins · with tab"),
+    "to-218": N_("high power"), "to-226": N_("3 pins · through-hole"), "to-254": N_("metal · high power"),
+    "to-257": N_("metal · high power"), "to-258": N_("metal · high power"), "to-259": N_("metal · high power"),
+    "to-267": N_("metal · high power"), "kt-13": "КТ-13 · КТ315, КТ361",
     "dpak": N_("SMD · high power"), "d2pak": N_("SMD · high power"), "pqfn": N_("SMD · leadless"), "soic-8": N_("8 pins · SMD"),
     "tssop": N_("thin SMD"), "msop": N_("miniature SMD"), "qfn": N_("leadless"), "lqfp": N_("4 sides"),
     "do-35": N_("glass"), "do-41": "1 A", "do-201": "3 A", "minimelf": N_("SMD cylinder"), "osc-dip": N_("oscillator"),
@@ -149,6 +169,12 @@ def image_name(value: str, fam: str = "") -> str | None:
 def image_url(value: str, cat: Category | None = None) -> str:
     name = image_name(value, family(cat))
     return f"/static/packages/{AVAILABLE[name]}" if name else ""
+
+
+def other_names(value: str, cat: Category | None = None) -> str:
+    """Other names of the same package for the picker's search: "SOT-323 (SC-70)" → "sc70 umt3"."""
+    name = image_name(value, family(cat))
+    return " ".join(k for k, v in ALIASES.items() if v == name and k != _norm(value)) if name else ""
 
 
 def note(value: str, cat: Category | None = None) -> str:

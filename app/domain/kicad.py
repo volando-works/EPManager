@@ -99,14 +99,19 @@ _THT, _SMD, _SO, _QFP = "Package_TO_SOT_THT:", "Package_TO_SOT_SMD:", "Package_S
 # package (its picture name, see packages.py) → footprint. Packages that come in several sizes or with
 # different thermal pads (QFN, DFN, ESOP, BGA, SOP-4, SSOP-16, TQFP-64) are left out on purpose.
 FOOTPRINTS = {
-    "to-92": _THT + "TO-92_Inline", "to-126": _THT + "TO-126-3_Vertical", "to-220": _THT + "TO-220-3_Vertical",
+    "to-92": _THT + "TO-92_Inline", "to-92s": _THT + "TO-92S",
+    "to-126": _THT + "TO-126-3_Vertical", "to-220": _THT + "TO-220-3_Vertical",
     "to-220f": _THT + "TO-220F-3_Vertical", "to-220-5": _THT + "TO-220-5_Vertical",
     "to-247": _THT + "TO-247-3_Vertical", "to-247-4": _THT + "TO-247-4_Vertical", "to-3p": _THT + "TO-3P-3_Vertical",
     "to-264": _THT + "TO-264-3_Vertical", "to-3": _THT + "TO-3", "to-18": _THT + "TO-18-3", "to-39": _THT + "TO-39-3",
+    "to-5": _THT + "TO-5-3", "to-8": _THT + "TO-8-3", "to-46": _THT + "TO-46-3", "to-52": _THT + "TO-52-3",
+    "to-72": _THT + "TO-72-4", "to-218": _THT + "TO-218-3_Vertical", "to-226": _THT + "TO-92L_Inline",
     "to-251": _THT + "TO-251-3_Vertical", "to-262": _THT + "TO-262-3_Vertical",
     "sot-23": _SMD + "SOT-23", "sot-23-5": _SMD + "SOT-23-5", "sot-23-6": _SMD + "SOT-23-6", "sot-23-8": _SMD + "SOT-23-8",
     "tsot-23-5": _SMD + "TSOT-23-5", "tsot-23-6": _SMD + "TSOT-23-6", "sot-323": _SMD + "SOT-323_SC-70",
     "sot-353": _SMD + "SOT-353_SC-70-5", "sot-363": _SMD + "SOT-363_SC-70-6", "sot-523": _SMD + "SOT-523",
+    "sot-416": _SMD + "SOT-416", "sot-723": _SMD + "SOT-723", "sot-553": _SMD + "SOT-553", "sot-563": _SMD + "SOT-563",
+    "sot-346": _SMD + "SC-59", "sot-457": _SMD + "SC-74-6_1.55x2.9mm_P0.95mm",
     "sot-89": _SMD + "SOT-89-3", "sot-223": _SMD + "SOT-223-3_TabPin2",
     "dpak": _SMD + "TO-252-2", "d2pak": _SMD + "TO-263-2", "to-263-5": _SMD + "TO-263-5_TabPin3",
     **{f"dip-{n}": f"Package_DIP:DIP-{n}_W7.62mm" for n in (4, 6, 8, 14, 16, 18, 20, 24)},
@@ -190,6 +195,8 @@ def auto_footprint(part: Part) -> str:
         return "Package_DIP:DIP-28_W7.62mm" if "mcu" in slugs else ""
     if name == "soic-8" and "memory" in slugs:
         return ""  # 25-series flash is often in the wide body
+    if name in ("to-5", "to-8", "to-72") and not {"transistors", "linear-regs"} & set(slugs):
+        return ""  # three or four leads in a transistor, up to twelve in an op amp
     # a diode in a transistor package (DPAK) has its two pins on other pads than the symbol
     table = {"tant": TANTALUM, "xtal": CRYSTALS}.get(fam) or (DIODES if "diodes" in slugs else FOOTPRINTS)
     return table.get(name, "")

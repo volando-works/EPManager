@@ -1,7 +1,7 @@
 """Renders package pictures from KiCad library 3D models into app/static/packages/<folder>/ (see folder()).
 
 Models: https://gitlab.com/kicad/libraries/kicad-packages3D (CC-BY-SA 4.0), see package_models.py;
-the ones that are not there (PLCC) are built by code, see package_custom.py.
+the ones that are not there (PLCC, some transistors) are built by code, see package_custom.py.
 How: STEP → GLB (cascadio, OpenCASCADE) → three.js in headless Chrome → a 256×256 PNG with a transparent background.
 The site works without internet, so the pictures are kept in the repository; run this only to add
 or redraw a package.

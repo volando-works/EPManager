@@ -20,7 +20,7 @@
       <section class="pkg-group"><h3>{{ title }}</h3>
         <div class="pkg-grid">
         {% for v in values %}{% set im = pkg_img(v, cat) %}{% set n = pkg_note(v, cat) %}
-          <button type="button" class="pkg-tile" data-value="{{ v }}" data-img="{{ im }}">
+          <button type="button" class="pkg-tile" data-value="{{ v }}" data-img="{{ im }}" data-names="{{ pkg_names(v, cat) }}">
             <span class="pkg-pic">{% if im %}<img src="{{ im }}" alt="" loading="lazy">{% else %}{{ ui.icon("chip") }}{% endif %}</span>
             <b>{{ v }}</b>{% if n %}<small>{{ n }}</small>{% endif %}
           </button>
