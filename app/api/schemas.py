@@ -119,5 +119,5 @@ def category_out(c: Category, count: int | None = None) -> dict:
         "children": [ch.slug for ch in c.children],
         "parts": count,
         "attributes": [{"key": a.key, "name": a.name, "kind": a.kind, "unit": a.unit,
-                        "choices": a.choice_list, "inherited": a.id not in own} for a in c.fields],
+                        "choices": a.choice_list, "in_list": a.in_list, "inherited": a.id not in own} for a in c.fields],
     }

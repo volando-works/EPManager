@@ -203,6 +203,46 @@ def validate_category(db: Session, cat: Category | None, spec: CategorySpec, att
         raise ValidationError(*errors)
 
 
+def next_sort(db: Session, parent: Category | None) -> int:
+    """The place after the last category on a level (they go 0, 10, 20…)."""
+    last = db.scalar(select(func.max(Category.sort)).where(
+        Category.parent_id == parent.id if parent else Category.parent_id.is_(None)))
+    return (last // 10 + 1) * 10 if last is not None else 0
+
+
+def hidden_by_move(db: Session, cat: Category, parent: Category | None, keys: list[str]) -> dict[str, int]:
+    """{field name: parts with a value in it} for the inherited fields that the category's parts would lose under
+    another parent; keys: the category's own fields after the change."""
+    stay = {a.key for a in parent.fields} | set(keys) if parent else set(keys)
+    gone = {a.key: a.name for c in cat.ancestors for a in c.attributes if a.key not in stay}
+    out: dict[str, int] = {}
+    if gone:
+        for attrs in db.scalars(select(Part.attrs).where(Part.category_id.in_(category_descendant_ids(cat)))):
+            for k in gone.keys() & (attrs or {}).keys():
+                out[gone[k]] = out.get(gone[k], 0) + 1
+    return out
+
+
+def values_not_fitting(db: Session, cat: Category, kinds: dict[str, tuple[str, str]]) -> dict[str, list[str]]:
+    """{field name: values} of the category's parts that would lose their meaning with the new kinds of its fields
+    ({key: (kind, unit)}): a text that is not a number, anything that becomes yes/no or was yes/no."""
+    changed = {a.key: (a, *kinds[a.key]) for a in cat.fields if a.key in kinds and kinds[a.key][0] != a.kind}
+    out: dict[str, list[str]] = {}
+    if changed:
+        for attrs in db.scalars(select(Part.attrs).where(Part.category_id.in_(category_descendant_ids(cat)))):
+            for key in changed.keys() & (attrs or {}).keys():
+                adef, kind, unit = changed[key]
+                fits = "bool" not in (kind, adef.kind)
+                if fits and kind == "number":
+                    try:
+                        parse_value(attrs[key], unit)
+                    except ValueError:
+                        fits = False
+                if not fits:
+                    out.setdefault(adef.name, []).append(str(attrs[key]))
+    return out
+
+
 def convert_value(value, adef: AttributeDef, old_unit: str):
     """A value after the kind of its field changed: the text "4k7" ↔ the number 4700."""
     if adef.kind == "number":
@@ -224,6 +264,7 @@ def save_category(db: Session, cat: Category | None, spec: CategorySpec, attrs: 
     if cat is None:
         cat = Category()
         db.add(cat)
+    inherited = {a.key: (a.kind, a.unit) for c in cat.ancestors for a in c.attributes} if cat.id else {}
     cat.name, cat.slug, cat.icon = spec.name.strip(), spec.slug, (spec.icon or "").strip()[:16]
     cat.parent, cat.sort, cat.description = spec.parent, spec.sort, spec.description or ""
     db.flush()
@@ -247,6 +288,10 @@ def save_category(db: Session, cat: Category | None, spec: CategorySpec, attrs: 
             renamed[old_key] = spec_a.key
         if old_key and old_kind != spec_a.kind and "number" in (old_kind, spec_a.kind):
             converted[spec_a.key] = (current, old_unit)
+    for a in cat.fields:  # moved: the same key may be of another kind under the new parent
+        kind, unit = inherited.get(a.key, (a.kind, ""))
+        if kind != a.kind and "number" in (kind, a.kind):
+            converted[a.key] = (a, unit)
     if renamed or converted:
         for p in db.scalars(select(Part).where(Part.category_id.in_(subtree))):
             # all the keys at once, so that two fields can swap theirs; a renamed field wins over a leftover value

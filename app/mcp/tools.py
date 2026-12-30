@@ -2,6 +2,7 @@
 the same checks, the same stock log. Deleting is left to the site on purpose."""
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Callable
 
@@ -13,11 +14,13 @@ from ..domain import ValidationError, bom, files
 from ..domain import categories as C
 from ..domain import locations as L
 from ..domain import parts as P
+from ..domain.attributes import KINDS
 from ..domain.duplicates import find_duplicates
 from ..domain.guess import guess_category
 from ..domain.search.query import search_parts
 from ..i18n import _
-from ..models import Part
+from ..models import AttributeDef, Category, Location, Part
+from ..units import canonical_unit
 from . import upload
 
 log = logging.getLogger(__name__)
@@ -32,7 +35,10 @@ it is a different part.
 - For a new part pick the most specific category (list_categories, or guess_category from the name) and fill its \
 fields by the keys from get_category. Values may be written as people write them: 4k7, 100n, 2u2, 1/4, 0805.
 - Locations are paths like "Storage / Cabinet / Drawer 2" (list_locations); create one only if the user asks. \
-update_location changes the description (what is kept there): it replaces the whole text, so keep what should stay.
+update_location renames one or changes its description (what is kept there): a description replaces the whole text, \
+so keep what should stay.
+- Create, rename or move a category, or change its fields, only when the user asks (list_categories and get_category \
+first: a suitable one may be there already).
 - From a photo of a part, read the marking and fill what you can; say what you could not read.
 - To keep a photo the user sent in the chat, call photo_upload_link: the file itself cannot go through MCP.
 - For production (a board, N boards, or "take these parts"): check_parts_list first, show the user what will be
@@ -90,6 +96,43 @@ def _part(db: Session, part_id) -> Part:
     if not p:
         raise ValidationError(_("Part not found"))
     return p
+
+
+def _category(db: Session, ref) -> Category:
+    cat = C.get_category(db, ref)
+    if not cat:
+        raise ValidationError(_("Category “{category}” not found", category=ref))
+    return cat
+
+
+def _location_name(name, parent: Location | None) -> str:
+    """The name alone: a whole path given by mistake would become "Storage / Storage / Drawer 2"."""
+    name = str(name).strip()
+    start = L._path_key(parent.path) + " / " if parent else ""
+    if " / " in name or start and L._path_key(name).startswith(start):
+        raise ValidationError(f"“{name}” is a path: give only the name of the location itself")
+    return name
+
+
+def _category_name(db: Session, name, parent: Category | None, cat: Category | None = None) -> str:
+    """Two categories with one name side by side: the assistant has most likely missed the one that is there."""
+    name = str(name).strip()
+    for c in parent.children if parent else C.root_categories(db):
+        if c is not cat and c.name.strip().casefold() == name.casefold():
+            raise ValidationError(f"There is a category “{c.name}” here already: {c.slug}")
+    return name
+
+
+PREFIXED_UNIT = re.compile(r"([pnuµμmkMGпнмкМГ])(.+)")
+
+
+def _unit(text: str) -> str:
+    """Values are stored in the unit itself (4k7 → 4700 Ω), so in a field in kΩ "4k7" would be 4700 kΩ."""
+    m = PREFIXED_UNIT.fullmatch(text)
+    if m and canonical_unit(m[2]) in ("Ω", "F", "H", "V", "A", "W", "Hz"):
+        raise ValidationError(f"Give the unit without a prefix: {canonical_unit(m[2])}, not {text}. "
+                              "Values are then written as 4k7, 100n, 3.3m")
+    return text
 
 
 def _brief(p: Part, site: _Site) -> dict:
@@ -188,9 +231,7 @@ def list_categories(db: Session, site: _Site, args: dict) -> list:
       "The fields of a category (with the inherited ones): key, name, kind, unit and choices. Use the keys in attrs.",
       {"category": {**S, "description": "Slug, name or id"}}, ["category"])
 def get_category(db: Session, site: _Site, args: dict) -> dict:
-    cat = C.get_category(db, args["category"])
-    if not cat:
-        raise ValidationError(_("Category “{category}” not found", category=args["category"]))
+    cat = _category(db, args["category"])
     return category_out(cat, C.subtree_counts(db).get(cat.id, 0))
 
 
@@ -271,22 +312,126 @@ def move_parts(db: Session, site: _Site, args: dict) -> dict:
        "description": S}, ["name"], read_only=False)
 def create_location(db: Session, site: _Site, args: dict) -> dict:
     parent = L.resolve_location(db, args.get("parent"))
-    loc = L.save_location(db, None, str(args["name"]), parent, str(args.get("description") or ""))
+    loc = L.save_location(db, None, _location_name(args["name"], parent), parent, str(args.get("description") or ""))
     return {"id": loc.id, "path": loc.path}
 
 
-@tool("update_location", "Change a location's description",
-      "Replace the description of a storage location (list_locations shows the current one). An empty text clears it. "
-      "Its name and place in the tree are changed only on the site.",
-      {"location": {"type": ["string", "integer"], "description": "Location path or id"}, "description": S},
+@tool("update_location", "Rename a location or change its description",
+      "Change only what is given: the name, the description, or both. The description is replaced as a whole "
+      "(list_locations shows the current one); an empty text clears it. The parts stay in the location. "
+      "It is moved to another place in the tree only on the site.",
+      {"location": {"type": ["string", "integer"], "description": "Location path or id"},
+       "name": {**S, "description": "The new name of this location alone, not a path: 'Drawer 2'"}, "description": S},
       ["location"], read_only=False)
 def update_location(db: Session, site: _Site, args: dict) -> dict:
     loc = L.resolve_location(db, args["location"])
-    if "description" not in args or args["description"] is None:
-        raise ValidationError("Missing: description")
-    before = loc.description or ""
-    loc = L.save_location(db, loc, loc.name, loc.parent, str(args["description"]).strip())
-    return {"id": loc.id, "path": loc.path, "description": loc.description, "previous_description": before}
+    name, text = args.get("name"), args.get("description")
+    if name is None and text is None:
+        raise ValidationError("Nothing to change: give a new name, a description, or both")
+    path, before = loc.path, loc.description or ""
+    loc = L.save_location(db, loc, loc.name if name is None else _location_name(name, loc.parent), loc.parent,
+                          before if text is None else str(text).strip())
+    return {"id": loc.id, "path": loc.path, "previous_path": path,
+            "description": loc.description, "previous_description": before}
+
+
+FIELD = {"key": {**S, "description": "A code in Latin letters: voltage, rds_on. It cannot be changed later here"},
+         "name": S,
+         "kind": {**S, "enum": list(KINDS), "description": "Values are converted when a number becomes text or back"},
+         "unit": {**S, "description": "For a number: Ω, F, H, V, A, W, Hz, %, mm… without a prefix: Ω, not kΩ"},
+         "choices": {"type": "array", "items": S, "description": "For kind=choice: the whole list of options"},
+         "in_list": {"type": "boolean", "description": "Show it in the lists of parts (default true)"}}
+
+
+def _field(given, old: AttributeDef | None, sort: int) -> C.AttrSpec:
+    """A new field, or an old one with only the given properties changed."""
+    unknown = set(given) - set(FIELD)
+    if unknown:
+        raise ValidationError(f"Unknown properties of a field: {', '.join(sorted(map(str, unknown)))}")
+    given = {k: v for k, v in given.items() if v is not None}
+    if not isinstance(given.get("in_list", True), bool):
+        raise ValidationError("in_list must be true or false")
+    if not isinstance(given.get("choices", []), list):
+        raise ValidationError("choices must be a list of texts")
+    spec = (C.AttrSpec(key=old.key, name=old.name, kind=old.kind, unit=old.unit, choices=old.choices,
+                       in_list=old.in_list, sort=old.sort, id=old.id) if old else
+            C.AttrSpec(key=str(given["key"]).strip(), name=str(given["name"]), sort=sort))
+    for k in ("name", "kind", "unit"):
+        if k in given:
+            setattr(spec, k, str(given[k]).strip())
+    if spec.unit != (old.unit if old else ""):
+        _unit(spec.unit)
+    if "choices" in given:
+        spec.choices = "\n".join(str(x) for x in given["choices"])
+    spec.in_list = given.get("in_list", spec.in_list)
+    return spec
+
+
+@tool("create_category", "Create a category",
+      "A new category, inside another one if parent is given; it has the parent's fields from the start. "
+      "Its own fields are added with update_category.",
+      {"name": S, "slug": {**S, "description": "A unique code: lowercase Latin letters, digits and hyphens, e.g. 'mosfet'"},
+       "parent": {**S, "description": "The parent category's slug; empty: a top-level one"}},
+      ["name", "slug"], read_only=False)
+def create_category(db: Session, site: _Site, args: dict) -> dict:
+    parent = _category(db, args["parent"]) if args.get("parent") not in (None, "") else None
+    cat = C.save_category(db, None, C.CategorySpec(name=_category_name(db, args["name"], parent), slug=str(args["slug"]).strip(),
+                                                   parent=parent, sort=C.next_sort(db, parent)), [])
+    return category_out(cat, 0)
+
+
+@tool("update_category", "Rename or move a category, change its fields",
+      "Change only what is given. Its parts and subcategories stay in it. A field is changed in the category it belongs "
+      "to (inherited=true in get_category: in a parent), and the change applies to all subcategories. Nothing is "
+      "deleted: fields are removed only on the site, and a change that would hide or spoil filled values of parts is "
+      "refused.",
+      {"category": {**S, "description": "Slug, name or id"}, "name": {**S, "description": "A new name"},
+       "parent": {**S, "description": "Move it into this category (slug); an empty text: to the top level"},
+       "add_fields": {"type": "array", "description": "New fields; kind is text if not given",
+                      "items": {"type": "object", "properties": FIELD, "required": ["key", "name"]}},
+       "change_fields": {"type": "array", "description": "Fields found by key, with only the properties to change",
+                         "items": {"type": "object", "properties": FIELD, "required": ["key"]}}},
+      ["category"], read_only=False)
+def update_category(db: Session, site: _Site, args: dict) -> dict:
+    cat = _category(db, args["category"])
+    add, change = args.get("add_fields") or [], args.get("change_fields") or []
+    if args.get("name") is None and args.get("parent") is None and not add and not change:
+        raise ValidationError("Nothing to change: give a name, a parent, add_fields or change_fields")
+    if not all(isinstance(x, list) and all(isinstance(f, dict) for f in x) for x in (add, change)):
+        raise ValidationError("add_fields and change_fields must be lists of objects")
+    own = {a.key: a for a in cat.attributes}
+    changes = {str(f["key"]).strip(): f for f in change}
+    if len(changes) < len(change):
+        raise ValidationError("A field is given twice in change_fields")
+    for key in changes.keys() - own.keys():
+        owner = next((c for c in cat.ancestors if any(a.key == key for a in c.attributes)), None)
+        raise ValidationError(f"The field “{key}” belongs to the category “{owner.slug}”: change it there" if owner else
+                              f"There is no field “{key}” here. The fields: {', '.join(own) or 'none'}")
+    last = max((a.sort for a in own.values()), default=-10)
+    specs = [_field(changes.get(k, {}), a, a.sort) for k, a in own.items()]
+    specs += [_field(f, None, last + 10 * i) for i, f in enumerate(add, 1)]
+    parent = cat.parent if args.get("parent") is None else _category(db, args["parent"]) if args["parent"] != "" else None
+    path, moved = cat.path, parent is not cat.parent
+    name = cat.name if args.get("name") is None else str(args["name"]).strip()
+    if moved or name != cat.name:
+        _category_name(db, name, parent, cat)
+    spec = C.CategorySpec(name=name, slug=cat.slug, parent=parent, icon=cat.icon, sort=C.next_sort(db, parent) if moved else cat.sort, description=cat.description)
+    C.validate_category(db, cat, spec, specs)
+    kinds = {a.key: (a.kind, a.unit) for a in (parent.fields if parent else [])} | {s.key: (s.kind, s.unit) for s in specs}
+    bad = C.values_not_fitting(db, cat, kinds)
+    if bad:
+        raise ValidationError("Not changed: parts have values that do not fit the new kind of the field: "
+                              + "; ".join(f"{f} ({len(v)} parts, e.g. {', '.join(v[:3])})" for f, v in bad.items())
+                              + ". Correct the values first, or tell the user; it can be done on the site.")
+    if moved:
+        hidden = C.hidden_by_move(db, cat, parent, [s.key for s in specs])
+        if hidden:
+            raise ValidationError("Not moved: its parts have values in fields that come from the parent categories and "
+                                  "are not there in the new place: "
+                                  + ", ".join(f"{name} ({n} parts)" for name, n in hidden.items())
+                                  + ". Tell the user; it can be moved on the site.")
+    cat = C.save_category(db, cat, spec, specs)
+    return {**category_out(cat, C.subtree_counts(db).get(cat.id, 0)), "previous_path": path}
 
 
 @tool("add_photo", "Set a part's photo", "Download a picture (a direct link to a JPG, PNG, WEBP or GIF, not to a web "

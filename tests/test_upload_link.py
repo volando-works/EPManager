@@ -3,8 +3,10 @@ import io
 import json
 import logging
 import os
+import sqlite3
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import timedelta
 
 os.environ.setdefault("ECM_DATA_DIR", tempfile.mkdtemp())
@@ -13,8 +15,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
-from app.auth import set_password, set_setting  # noqa: E402
-from app.config import MAX_UPLOAD_MB, MEDIA_DIR  # noqa: E402
+from app.auth import set_password  # noqa: E402
+from app.config import DB_PATH, MAX_UPLOAD_MB, MEDIA_DIR  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.domain import files  # noqa: E402
 from app.domain import parts as P  # noqa: E402
@@ -168,9 +170,9 @@ def test_the_database_is_not_locked_while_a_photo_is_processed(monkeypatch):
     real = files._store_photo
 
     def store(*args):
-        with SessionLocal() as db:  # another write at that moment
-            db.connection().exec_driver_sql("PRAGMA busy_timeout=0")
-            set_setting(db, "while_processing", "1")
+        # another write at that moment; on a connection of its own, not one that goes back to the pool without a timeout
+        with closing(sqlite3.connect(DB_PATH, timeout=0)) as other, other:
+            other.execute("INSERT OR REPLACE INTO settings (key, value) VALUES ('while_processing', '1')")
         return real(*args)
     monkeypatch.setattr(files, "_store_photo", store)
     assert c.post(url, files=png()).status_code == 200
