@@ -22,7 +22,7 @@ from .i18n import DEFAULT, LANGUAGES, _
 from .models import Setting
 
 SESSION_KEY = "is_admin"
-MIN_PASSWORD = 6
+MIN_PASSWORD = 8  # for new passwords; one set earlier keeps working
 # recovery code: 16 characters without look-alikes (0/O, 1/I/L), ≈ 79 bits, impossible to guess
 _CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 _CODE_LEN = 16

@@ -1188,5 +1188,6 @@
  "No photo: show the package": "Sem foto: mostrar o encapsulamento",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Um componente sem foto recebe a imagem do seu encapsulamento: TO-92, SOT-23, DIP-8. Assim que você adicionar uma foto, ela será mostrada.",
  "Parts without a photo show the picture of their package": "Os componentes sem foto mostram a imagem do seu encapsulamento",
- "Package pictures are not shown instead of photos": "As imagens dos encapsulamentos não são mostradas no lugar das fotos"
+ "Package pictures are not shown instead of photos": "As imagens dos encapsulamentos não são mostradas no lugar das fotos",
+ "The picture is too large: at most {n} megapixels": "A imagem é grande demais: no máximo {n} megapixels"
 }

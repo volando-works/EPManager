@@ -1188,5 +1188,6 @@
  "No photo: show the package": "Fotoğraf yoksa kılıfı göster",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Fotoğrafı olmayan parçada kılıfının resmi gösterilir: TO-92, SOT-23, DIP-8. Bir fotoğraf eklediğinizde fotoğraf gösterilir.",
  "Parts without a photo show the picture of their package": "Fotoğrafı olmayan parçalar kılıflarının resmini gösterir",
- "Package pictures are not shown instead of photos": "Fotoğraf yerine kılıf resimleri gösterilmiyor"
+ "Package pictures are not shown instead of photos": "Fotoğraf yerine kılıf resimleri gösterilmiyor",
+ "The picture is too large: at most {n} megapixels": "Resim çok büyük: en fazla {n} megapiksel"
 }

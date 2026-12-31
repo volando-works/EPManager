@@ -33,6 +33,7 @@ CODE_TTL = timedelta(minutes=10)
 ACCESS_TTL = timedelta(hours=1)
 REFRESH_TTL = timedelta(days=90)  # a connector not used for this long has to be allowed again
 MAX_CLIENTS = 200  # registration is open to anybody, so the table must not grow without end
+MAX_URIS, MAX_URI_LEN = 10, 500  # …nor a row of it
 # Wrong passwords on the login page from all addresses together: the page is on the internet, where an address
 # is cheap. Past this, nobody can log in here for a while (the site at home is not affected).
 MAX_FAILS_ALL, FAILS_WINDOW = 30, 600
@@ -190,6 +191,8 @@ async def register(request: Request):
     uris = body.get("redirect_uris")
     if not isinstance(uris, list) or not uris or not all(isinstance(u, str) for u in uris):
         return _oauth_error("invalid_redirect_uri", "redirect_uris: a list of addresses is needed")
+    if len(uris) > MAX_URIS or any(len(u) > MAX_URI_LEN for u in uris):
+        return _oauth_error("invalid_redirect_uri", "redirect_uris: too many or too long")
     refused = [u for u in uris if not redirect_allowed(u)]
     if refused:  # in the server's log too: the address to add to ECM_MCP_REDIRECTS if the app is trusted
         logging.getLogger("uvicorn.error").warning("MCP login refused for %r: not allowed return address %s",

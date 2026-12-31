@@ -1203,5 +1203,6 @@
  "No photo: show the package": "Немає фото: показувати корпус",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Компонент без фото отримує картинку свого корпусу: TO-92, SOT-23, DIP-8. Щойно ви додасте фото, показуватиметься воно.",
  "Parts without a photo show the picture of their package": "Компоненти без фото показують картинку свого корпусу",
- "Package pictures are not shown instead of photos": "Картинки корпусів замість фото не показуються"
+ "Package pictures are not shown instead of photos": "Картинки корпусів замість фото не показуються",
+ "The picture is too large: at most {n} megapixels": "Зображення завелике: щонайбільше {n} мегапікселів"
 }

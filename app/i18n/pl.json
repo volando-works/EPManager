@@ -1203,5 +1203,6 @@
  "No photo: show the package": "Brak zdjęcia: pokaż obudowę",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Element bez zdjęcia dostaje obrazek swojej obudowy: TO-92, SOT-23, DIP-8. Gdy dodasz zdjęcie, pokazywane będzie zdjęcie.",
  "Parts without a photo show the picture of their package": "Elementy bez zdjęcia pokazują obrazek swojej obudowy",
- "Package pictures are not shown instead of photos": "Obrazki obudów nie są pokazywane zamiast zdjęć"
+ "Package pictures are not shown instead of photos": "Obrazki obudów nie są pokazywane zamiast zdjęć",
+ "The picture is too large: at most {n} megapixels": "Obraz jest za duży: najwyżej {n} megapikseli"
 }

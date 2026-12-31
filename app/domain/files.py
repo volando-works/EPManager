@@ -1,5 +1,6 @@
 """Photos of parts and storage locations, and attached files (datasheets)."""
 import hashlib
+import http.client
 import io
 import ipaddress
 import re
@@ -19,6 +20,9 @@ from ..models import Attachment, Location, Part
 from .errors import ValidationError
 
 
+MAX_MPX = 50  # megapixels of a PNG, WEBP or GIF: a tiny file can unpack into gigabytes of memory
+
+
 def _check_size(data: bytes):
     if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
         raise ValidationError(_("The file is larger than {mb} MB", mb=MAX_UPLOAD_MB))
@@ -28,12 +32,17 @@ def _store_photo(data: bytes, name: str) -> str:
     """Saves an image as photos/<name>.jpg (up to 1600 px) with a thumbnail; returns its path in media."""
     _check_size(data)
     try:
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=("JPEG", "PNG", "WEBP", "GIF", "BMP"))  # not the 40 rare ones
+        img.draft("RGB", (1600, 1600))  # a JPEG is decoded at a reduced size right away: a large photo needs little memory
+        if img.width * img.height > MAX_MPX * 1_000_000:
+            raise ValidationError(_("The picture is too large: at most {n} megapixels", n=MAX_MPX))
         img = ImageOps.exif_transpose(img)
         if img.has_transparency_data:  # on white: without it the transparent parts would turn black
             img = img.convert("RGBA")
             img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img)
         img = img.convert("RGB")  # this is where Pillow really decodes the file, so broken images fail here
+    except ValidationError:
+        raise
     except Exception:
         raise ValidationError(_("This does not look like an image, or the file is damaged (JPG, PNG, WEBP, GIF are supported)"))
     big = img.copy()
@@ -125,6 +134,16 @@ def save_attachment(db: Session, part: Part, data: bytes, filename: str, *, titl
     return att
 
 
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _public_ip(addr: str) -> bool:
+    ip = ipaddress.ip_address(addr.split("%")[0])
+    if ip.version == 6 and (ip.ipv4_mapped or ip in _NAT64):  # an IPv4 address written inside an IPv6 one
+        ip = ipaddress.ip_address(int(ip) & 0xFFFFFFFF)
+    return ip.is_global
+
+
 def _public_host(url: str) -> bool:
     """Datasheets are on the internet. A link (or a redirect, e.g. from a prompt an AI assistant read) must not make
     the site fetch pages of the home network or of this computer (a router's settings) and keep them as a file."""
@@ -139,7 +158,31 @@ def _public_host(url: str) -> bool:
         addrs = {ai[4][0] for ai in socket.getaddrinfo(u.hostname, port or (443 if u.scheme == "https" else 80))}
     except (OSError, UnicodeError):
         return True  # cannot resolve: the download itself will fail with a clear message
-    return all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs)
+    return all(_public_ip(a) for a in addrs)
+
+
+class _PublicHTTP(http.client.HTTPConnection):
+    """Looks at the address really connected to: a name can lead to the internet when it is checked and to the home
+    network a moment later. (With a proxy the connection goes to the proxy, so only the name is checked.)"""
+    def connect(self):
+        super().connect()
+        if not urllib.request.getproxies() and not _public_ip(self.sock.getpeername()[0]):
+            self.close()
+            raise ValidationError(_("The link leads to an address in a local network: only links on the internet can be downloaded"))
+
+
+class _PublicHTTPS(http.client.HTTPSConnection, _PublicHTTP):
+    """HTTPSConnection.connect() calls the check above before it says anything to the server."""
+
+
+class _OpenHTTP(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PublicHTTP, req)
+
+
+class _OpenHTTPS(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PublicHTTPS, req)
 
 
 class _PublicOnly(urllib.request.HTTPRedirectHandler):
@@ -164,7 +207,7 @@ def download_url(url: str, image: bool = False) -> tuple[bytes, str]:
         raise ValidationError(_("The link leads to an address in a local network: only links on the internet can be downloaded"))
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (EPManager file fetch)"})
     limit = MAX_UPLOAD_MB * 1024 * 1024
-    opener = urllib.request.build_opener(_PublicOnly)
+    opener = urllib.request.build_opener(_PublicOnly, _OpenHTTP, _OpenHTTPS)
     try:
         with opener.open(req, timeout=30) as resp:
             data = resp.read(limit + 1)

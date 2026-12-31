@@ -1203,5 +1203,6 @@
  "No photo: show the package": "Bez fotky: zobrazit pouzdro",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Součástka bez fotky dostane obrázek svého pouzdra: TO-92, SOT-23, DIP-8. Jakmile přidáte fotku, zobrazí se ona.",
  "Parts without a photo show the picture of their package": "Součástky bez fotky zobrazují obrázek svého pouzdra",
- "Package pictures are not shown instead of photos": "Obrázky pouzder se místo fotek nezobrazují"
+ "Package pictures are not shown instead of photos": "Obrázky pouzder se místo fotek nezobrazují",
+ "The picture is too large: at most {n} megapixels": "Obrázek je příliš velký: nejvýše {n} megapixelů"
 }

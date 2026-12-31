@@ -1188,5 +1188,6 @@
  "No photo: show the package": "Kein Foto: Gehäuse zeigen",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Ein Bauteil ohne Foto bekommt das Bild seines Gehäuses: TO-92, SOT-23, DIP-8. Sobald Sie ein Foto hinzufügen, wird das Foto gezeigt.",
  "Parts without a photo show the picture of their package": "Bauteile ohne Foto zeigen das Bild ihres Gehäuses",
- "Package pictures are not shown instead of photos": "Gehäusebilder werden nicht anstelle von Fotos gezeigt"
+ "Package pictures are not shown instead of photos": "Gehäusebilder werden nicht anstelle von Fotos gezeigt",
+ "The picture is too large: at most {n} megapixels": "Das Bild ist zu groß: höchstens {n} Megapixel"
 }

@@ -1106,3 +1106,48 @@ def test_a_link_with_a_broken_port_is_refused_cleanly():
     from app.domain.errors import ValidationError
     with pytest.raises(ValidationError):
         files.download_url("http://example.com:99999/x.pdf")
+
+
+def test_security_gaps(monkeypatch):
+    """Found by attacking a copy of the site: DNS that changes its mind, a picture bomb, a formula in the CSV,
+    a huge registration of an MCP app."""
+    import socket
+    from PIL import Image
+    from app.domain import ValidationError, files
+    from app.web.pages import _csv_text
+    srv = socket.create_server(("127.0.0.1", 0))
+    port, asked, real = srv.getsockname()[1], [], socket.getaddrinfo
+
+    def answer():
+        k, _addr = srv.accept()
+        k.settimeout(5)
+        asked.append(k.recv(100))  # b"": the connection was closed before anything was asked
+        k.close()
+    th = threading.Thread(target=answer, daemon=True)
+    th.start()
+    names = iter(["93.184.216.34"])
+    monkeypatch.setattr(files.urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, *a, **k: real(
+        next(names, "127.0.0.1") if h == "rebind.example" else h, *a, **k))
+    with pytest.raises(ValidationError, match="local network"):
+        files.download_url(f"http://rebind.example:{port}/a.pdf")
+    th.join(5)
+    srv.close()
+    assert asked == [b""]
+    assert not files._public_host("http://[64:ff9b::c0a8:101]/") and not files._public_host("http://[::ffff:192.168.1.1]/")
+    assert files._public_host("http://[2606:4700:4700::1111]/")
+
+    bomb = io.BytesIO()
+    Image.new("1", (9000, 9000)).save(bomb, "PNG")
+    with pytest.raises(ValidationError, match="megapixels"):
+        files._store_photo(bomb.getvalue(), "bomb")
+    big = io.BytesIO()
+    Image.new("RGB", (9000, 7000), "red").save(big, "JPEG")  # 63 megapixels from a phone are fine
+    files._store_photo(big.getvalue(), "bigjpeg")
+    with Image.open(files.MEDIA_DIR / "photos" / "bigjpeg.jpg") as im:
+        assert im.size == (1600, 1244)
+
+    assert _csv_text("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _csv_text("+1|cmd!A0").startswith("'")
+    assert _csv_text("-12V") == "-12V" and _csv_text(None) == ""
+    for uris in (["http://localhost:1/" + "a" * 600], ["http://localhost:1/cb"] * 11):
+        assert TestClient(app).post("/oauth/register", json={"redirect_uris": uris}).status_code == 400

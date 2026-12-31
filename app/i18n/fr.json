@@ -1188,5 +1188,6 @@
  "No photo: show the package": "Sans photo : montrer le boîtier",
  "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Un composant sans photo reçoit l’image de son boîtier : TO-92, SOT-23, DIP-8. Dès que vous ajoutez une photo, c’est elle qui s’affiche.",
  "Parts without a photo show the picture of their package": "Les composants sans photo montrent l’image de leur boîtier",
- "Package pictures are not shown instead of photos": "Les images des boîtiers ne remplacent pas les photos"
+ "Package pictures are not shown instead of photos": "Les images des boîtiers ne remplacent pas les photos",
+ "The picture is too large: at most {n} megapixels": "L’image est trop grande : {n} mégapixels au maximum"
 }

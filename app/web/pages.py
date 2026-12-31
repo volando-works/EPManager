@@ -1,6 +1,7 @@
 """Home, search, category page, export."""
 import csv
 import io
+import re
 from datetime import datetime
 from urllib.parse import quote
 
@@ -131,6 +132,12 @@ def category_view(slug: str, request: Request, db: Session = Depends(get_db)):
                   columns=[a for a in cat.fields if a.in_list])
 
 
+def _csv_text(value) -> str:
+    """Excel runs a cell that starts like a formula; with an apostrophe in front it is text. "-12V" stays as it is."""
+    s = str(value or "")
+    return "'" + s if s[:1] in tuple("=@\t\r") or (s[:1] in tuple("+-") and re.search(r"[(|!]", s)) else s
+
+
 @router.get("/export/parts.csv")
 def export_csv(db: Session = Depends(get_db)):
     parts = db.scalars(part_query().order_by(Part.category_id, Part.name)).all()
@@ -143,10 +150,11 @@ def export_csv(db: Session = Depends(get_db)):
     for p in parts:
         attrs = "; ".join(f"{a.name}: {display_attr(a, (p.attrs or {}).get(a.key))}"
                           for a in p.category.fields if (p.attrs or {}).get(a.key) not in (None, ""))
-        w.writerow([p.id, p.category.path, p.name, p.mpn, p.manufacturer.name if p.manufacturer else "",
-                    p.condition_label, p.country,
+        x = _csv_text
+        w.writerow([p.id, x(p.category.path), x(p.name), x(p.mpn), x(p.manufacturer.name if p.manufacturer else ""),
+                    p.condition_label, x(p.country),
                     p.quantity, money.price_input(p.price), p.currency,
-                    p.location.path if p.location else "", attrs, p.description, p.notes, p.supplier_url])
+                    x(p.location.path if p.location else ""), x(attrs), x(p.description), x(p.notes), p.supplier_url])
     return StreamingResponse(iter([buf.getvalue()]), media_type="text/csv; charset=utf-8",
                              # the date and time in the name: exports made on different days do not overwrite each other
                              headers={"Content-Disposition": "attachment; filename="

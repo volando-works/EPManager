@@ -11,8 +11,8 @@
     {% if error %}<div class="form-error" role="alert">{{ error }}</div>{% endif %}
     <label>{{ _("Recovery code") }} <input name="code" value="{{ code or '' }}" required autofocus autocomplete="off" autocapitalize="characters"
       spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" class="code-input"></label>
-    <label>{{ _("New password") }} <input type="password" name="new" required minlength="6" autocomplete="new-password"></label>
-    <label>{{ _("Once more") }} <input type="password" name="new2" required minlength="6" autocomplete="new-password"></label>
+    <label>{{ _("New password") }} <input type="password" name="new" required minlength="8" autocomplete="new-password"></label>
+    <label>{{ _("Once more") }} <input type="password" name="new2" required minlength="8" autocomplete="new-password"></label>
     <button class="btn primary block">{{ _("Set the new password") }}</button>
   </form>
   {% else %}
