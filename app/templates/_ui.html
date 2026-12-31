@@ -4,10 +4,11 @@
 {% set sym = cat_symbol(cat) %}<span class="av hue-{{ hue(cat) }} {{ cls }}{% if sym %} sym{% endif %}" aria-hidden="true">{% if sym %}<svg class="ic"><use href="/static/icons.svg?v=4#{{ sym }}"/></svg>{% else %}{{ initials(cat.name) }}{% endif %}</span>
 {%- endmacro %}
 
-{# a part without a photo shows the badge of its own category: "M" in MOSFET, the resistor symbol right in Resistors #}
+{# a part without a photo shows its package (if that is on in the settings) or the badge of its own category: "M" in MOSFET, the resistor symbol right in Resistors #}
 {% macro part_av(p, cls="") -%}
 {% if p.photo %}<span class="av hue-{{ hue(p.category) }} {{ cls }}"><img src="/media/{{ thumb(p.photo) }}" alt="" loading="lazy"></span>
-{% else %}{{ cat_av(p.category, cls) }}{% endif %}
+{% else %}{% set pkg = package_photo(p) %}{% if pkg %}<span class="av pkg {{ cls }}"><img src="{{ pkg }}" alt="" loading="lazy"></span>
+{% else %}{{ cat_av(p.category, cls) }}{% endif %}{% endif %}
 {%- endmacro %}
 
 {# a storage location: its photo if it has one, otherwise the icon #}

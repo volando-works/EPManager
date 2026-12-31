@@ -1198,5 +1198,10 @@
  "There is a photo already, and this link is not for replacing it": "Zdjęcie już jest, a ten link nie służy do jego zastąpienia",
  "This link has ended": "Ten link już nie działa",
  "You can close this page.": "Możesz zamknąć tę stronę.",
- "give you a one-time link to add your own photo to a part or a storage location": "dać ci jednorazowy link do dodania własnego zdjęcia części lub miejsca"
+ "give you a one-time link to add your own photo to a part or a storage location": "dać ci jednorazowy link do dodania własnego zdjęcia części lub miejsca",
+ "Part photos": "Zdjęcia elementów",
+ "No photo: show the package": "Brak zdjęcia: pokaż obudowę",
+ "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Element bez zdjęcia dostaje obrazek swojej obudowy: TO-92, SOT-23, DIP-8. Gdy dodasz zdjęcie, pokazywane będzie zdjęcie.",
+ "Parts without a photo show the picture of their package": "Elementy bez zdjęcia pokazują obrazek swojej obudowy",
+ "Package pictures are not shown instead of photos": "Obrazki obudów nie są pokazywane zamiast zdjęć"
 }

@@ -306,7 +306,8 @@ document.querySelectorAll("[data-price]").forEach((inp) => {
 
 // Package picker with pictures: a tile → the value in the field, a thumbnail next to the field
 function initPackagePickers(root) {
-  const norm = (x) => (x || "").toLowerCase().replace(/[^a-z0-9а-яіїє]/g, "");
+  const alike = Object.fromEntries([..."авекмнорстухі"].map((ch, i) => [ch, "abekmhopctyxi"[i]]));  // "ТО-92" in Cyrillic; as in packages.py
+  const norm = (x) => (x || "").toLowerCase().replace(/[^a-z0-9а-яіїє]/g, "").replace(/[а-яі]/g, (ch) => alike[ch] || ch);
   root.querySelectorAll("[data-pkg-field]").forEach((field) => {
     const input = field.querySelector("[data-pkg-input]");
     const thumb = field.querySelector(".pkg-thumb");
@@ -686,9 +687,10 @@ document.querySelector("[data-build-used]")?.addEventListener("change", (e) => e
     for (const it of items) {
       if (it.kind !== last && heads[it.kind]) html += `<div class="head">${heads[it.kind]}</div>`;
       last = it.kind;
-      // no photo: the badge of its category, as in the lists (a schematic symbol, or else the first letter)
+      // no photo: its package (a setting) or the badge of its category, as in the lists (a schematic symbol, or else the first letter)
       const badge = it.symbol ? `<svg class="ic"><use href="/static/icons.svg?v=4#${esc(it.symbol)}"/></svg>` : esc(it.letter);
       const pic = it.thumb ? `<img class="si" src="${esc(it.thumb)}" alt="">`
+        : it.package_photo ? `<img class="si pkg" src="${esc(it.package_photo)}" alt="">`
         : `<span class="si av sm hue-${Number(it.hue) || 0}${it.symbol ? " sym" : ""}">${badge}</span>`;
       html += `<a href="${esc(it.url)}" data-i="${i++}">${pic}
         <span class="sn">${esc(it.name)}</span>

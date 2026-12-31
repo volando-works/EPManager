@@ -27,6 +27,14 @@
       <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
     </form>
   </section>
+  <section class="card flush">
+    <div class="card-head"><h2>{{ ui.icon("camera") }} {{ _("Part photos") }}</h2></div>
+    <form method="post" action="/settings/package-photos" class="card-body compact">
+      <label class="check wide"><input type="checkbox" name="on" value="1" {% if package_photos %}checked{% endif %}> {{ _("No photo: show the package") }}</label>
+      <p class="m0 hint wide">{{ _("A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.") }}</p>
+      <div class="actions"><button class="btn">{{ _("Save") }}</button></div>
+    </form>
+  </section>
   <section class="card flush" id="kicad">
     <div class="card-head"><h2>{{ ui.icon("chip") }} KiCad</h2></div>
     <div class="card-body stack">

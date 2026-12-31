@@ -15,7 +15,7 @@ from ..domain.attributes import short_attr
 from ..domain.search.query import search_parts
 from ..i18n import _
 from ..models import Attachment, Location, Part
-from ..web.common import _cat_symbol, _hue, _initials
+from ..web.common import _cat_symbol, _hue, _initials, _package_photo
 from .common import bad, part_or_404
 from .schemas import AdjustIn, PartIn, part_out
 
@@ -83,7 +83,8 @@ def api_suggest(q: str = "", db: Session = Depends(get_db)):
                       "symbol": _cat_symbol(p.category), "letter": _initials(p.category.name), "hue": _hue(p.category),
                       "category": p.category.name, "summary": summary, "quantity": p.quantity,
                       "location": p.location.path if p.location else "",
-                      "thumb": f"/media/{files.thumb(p.photo)}" if p.photo else ""})
+                      "thumb": f"/media/{files.thumb(p.photo)}" if p.photo else "",
+                      "package_photo": _package_photo(p)})
         if len(items) >= 8:
             break
     return {"items": items, "more": len(found["exact"]) > 8}

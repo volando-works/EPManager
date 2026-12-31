@@ -493,6 +493,37 @@ def test_home_summary_setting():
         and 'class="kpis"' in c.get("/").text  # not without logging in
 
 
+def test_package_picture_instead_of_a_photo():
+    import io
+    from PIL import Image
+    adm = TestClient(app)
+    adm.post("/login", data={"password": PW})
+    p = mk("bjt", "Pkgphoto T", attrs={"package": "TO-92S"})
+    none = mk("bjt", "Pkgphoto bare")
+    pic = "/static/packages/transistors/to-92s.png"
+
+    def shown() -> tuple:
+        page, row = c.get(f"/p/{p['id']}").text, c.get("/search", params={"q": "Pkgphoto T"}).text
+        item = next(i for i in c.get("/api/suggest", params={"q": "Pkgphoto T"}).json()["items"] if i["id"] == p["id"])
+        return 'class="photo-pkg"' in page, f'class="av pkg "><img src="{pic}"' in row, item["package_photo"] == pic
+    assert shown() == (False, False, False)  # off by default
+    assert TestClient(app).post("/settings/package-photos", data={"on": "1"}, follow_redirects=False).status_code != 200
+    assert shown() == (False, False, False)  # not without logging in
+    try:
+        adm.post("/settings/package-photos", data={"on": "1"})
+        assert "No photo: show the package" in adm.get("/settings").text
+        assert shown() == (True, True, True)
+        assert "photo-empty" in c.get(f"/p/{none['id']}").text  # no package: the badge, as before
+        assert c.get(f"/api/parts/{p['id']}").json()["photo_url"] is None  # it is not the part's photo
+        buf = io.BytesIO()
+        Image.new("RGB", (20, 20), "red").save(buf, "PNG")
+        assert adm.post(f"/api/parts/{p['id']}/photo", files={"file": ("a.png", buf.getvalue(), "image/png")}).status_code == 200
+        assert shown() == (False, False, False)  # its own photo wins
+        assert "photo-view" in c.get(f"/p/{p['id']}").text
+    finally:
+        adm.post("/settings/package-photos", data={})
+
+
 def test_condition_and_country():
     p = mk("bjt", "Cond T", condition="б/у", country="Японія")
     got = c.get(f"/api/parts/{p['id']}").json()
@@ -641,7 +672,8 @@ def test_old_and_rare_transistor_packages():
         assert P.image_url(v).endswith(f"/{v.lower()}.png") and P.note(v), v
     groups = P.picker(None, TR_PKG.split("\n"))
     assert groups[0][1][:3] == ["TO-92", "TO-92S", "TO-18"] and groups[1][1] == rare  # the usual ones come first
-    assert P.image_url("КТ-13").endswith("/kt-13.png")
+    assert P.image_url("КТ-13").endswith("/kt-13.png") and P.image_url("ТО-92").endswith("/to-92.png")  # Cyrillic letters
+    assert P.image_url("Циліндр 2×6").endswith("/xtal-2x6.png")
     assert P.image_url("TO-226AA").endswith("/to-92.png") and P.image_url("TO-92L").endswith("/to-226.png")
     for v in ("TO-5", "TO-8", "TO-46", "TO-52", "TO-72", "TO-218", "TO-226"):  # a BOM line from KiCad fits the part
         assert pick.body(kicad.FOOTPRINTS[v.lower()]) == pick.body(v), v

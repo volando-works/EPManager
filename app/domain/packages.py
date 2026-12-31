@@ -36,8 +36,8 @@ ALIASES = {
     "dip4smd": "smdip-4", "smd4": "smdip-4", "smdip4": "smdip-4", "dip6smd": "smdip-6", "smd6": "smdip-6",
     "smdip6": "smdip-6", "so4": "sop-4", "so6": "sop-6", "tsot235": "tsot-23-5", "tsot236": "tsot-23-6",
     "cd32": "l-cd", "cd43": "l-cd", "cd54": "l-cd", "cd": "l-cd",
-    "cylinder26": "xtal-2x6", "cylinder38": "xtal-3x8", "циліндр26": "xtal-2x6", "циліндр38": "xtal-3x8",
-    "to226aa": "to-92", "to226ae": "to-226", "to92l": "to-226", "кт13": "kt-13",  # as it is written in Cyrillic
+    "cylinder26": "xtal-2x6", "cylinder38": "xtal-3x8",
+    "to226aa": "to-92", "to226ae": "to-226", "to92l": "to-226",
     # ROHM's names, some with their JEITA or JEDEC twins
     "vmt3": "sot-723", "emt3": "sot-416", "emt5": "sot-553", "emt6": "sot-563", "umt3": "sot-323", "umt5": "sot-353",
     "sc88a": "sot-353", "umt6": "sot-363", "smt3": "sot-346", "sc59": "sot-346", "smt5": "sot-23-5", "sc74a": "sot-23-5",
@@ -106,8 +106,11 @@ NOTES = {
 }
 
 
+_LOOKALIKES = str.maketrans("авекмнорстухі", "abekmhopctyxi")  # "ТО-92" typed on a Cyrillic keyboard; the same in app.js
+
+
 def _norm(s: str) -> str:
-    return re.sub(r"[^a-z0-9а-яіїє]", "", (s or "").lower())
+    return re.sub(r"[^a-z0-9а-яіїє]", "", (s or "").lower()).translate(_LOOKALIKES)
 
 
 # values that are words are stored in the language the categories were created in: "Zylinder 2×6"

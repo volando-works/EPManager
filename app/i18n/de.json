@@ -1183,5 +1183,10 @@
  "There is a photo already, and this link is not for replacing it": "Es gibt schon ein Foto, und dieser Link ist nicht zum Ersetzen gedacht",
  "This link has ended": "Dieser Link ist nicht mehr gültig",
  "You can close this page.": "Du kannst diese Seite schließen.",
- "give you a one-time link to add your own photo to a part or a storage location": "dir einen Einmal-Link geben, um ein eigenes Foto zu einem Bauteil oder Lagerort hinzuzufügen"
+ "give you a one-time link to add your own photo to a part or a storage location": "dir einen Einmal-Link geben, um ein eigenes Foto zu einem Bauteil oder Lagerort hinzuzufügen",
+ "Part photos": "Fotos der Bauteile",
+ "No photo: show the package": "Kein Foto: Gehäuse zeigen",
+ "A part without a photo gets the picture of its package: TO-92, SOT-23, DIP-8. As soon as you add a photo, the photo is shown.": "Ein Bauteil ohne Foto bekommt das Bild seines Gehäuses: TO-92, SOT-23, DIP-8. Sobald Sie ein Foto hinzufügen, wird das Foto gezeigt.",
+ "Parts without a photo show the picture of their package": "Bauteile ohne Foto zeigen das Bild ihres Gehäuses",
+ "Package pictures are not shown instead of photos": "Gehäusebilder werden nicht anstelle von Fotos gezeigt"
 }

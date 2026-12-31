@@ -47,6 +47,8 @@
     <div class="card flush photo-card">
       {% if p.photo %}
       <a class="photo-view" href="/media/{{ p.photo }}" target="_blank" title="{{ _('Open the full photo') }}"><img src="/media/{{ p.photo }}" alt="{{ p.name }}"></a>
+      {% elif package_photo(p) %}
+      <div class="photo-pkg"><img src="{{ package_photo(p) }}" alt="{{ _('Package') }}: {{ p.attrs.package }}"><small>{{ _("Package") }}: {{ p.attrs.package }}</small></div>
       {% else %}
       <div class="photo-empty">{% set sym = cat_symbol(p.category) %}<span class="drop-letter{% if sym %} sym{% endif %}" aria-hidden="true">{% if sym %}{{ ui.icon(sym) }}{% else %}{{ initials(p.category.name) }}{% endif %}</span><small>{{ _("No photo yet") }}</small></div>
       {% endif %}

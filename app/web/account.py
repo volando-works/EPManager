@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from .. import backup, i18n
 from ..auth import (SESSION_KEY, auto_category_enabled, check_password, check_recovery_code, has_recovery_code,
                     CATALOG_VIEW_COOKIE, CATALOG_VIEWS, LOCATION_VIEW_COOKIE, LOCATION_VIEWS, catalog_view_default,
-                    home_summary_enabled, location_view_default,
+                    home_summary_enabled, location_view_default, package_photos_enabled,
                     log_in,
                     new_recovery_code, password_is_set, password_problem, require_admin, set_default_language, set_password,
                     set_setting)
@@ -138,7 +138,8 @@ def settings_page(request: Request, db: Session = Depends(get_db)):
                   backup_keep=backup.BACKUP_KEEP,
                   base=str(request.base_url).rstrip("/"), low_limit=low_stock_limit(db),
                   has_code=has_recovery_code(db), auto_category=auto_category_enabled(db),
-                  home_summary=home_summary_enabled(db), catalog_view=catalog_view_default(db), catalog_views=CATALOG_VIEWS,
+                  home_summary=home_summary_enabled(db), package_photos=package_photos_enabled(db),
+                  catalog_view=catalog_view_default(db), catalog_views=CATALOG_VIEWS,
                   location_view=location_view_default(db), location_views=LOCATION_VIEWS,
                   # what this browser shows now, if it was switched on the page itself
                   my_catalog_view=request.cookies.get(CATALOG_VIEW_COOKIE),
@@ -172,6 +173,15 @@ async def settings_auto_category(request: Request, db: Session = Depends(get_db)
     on = bool((await request.form()).get("on"))
     set_setting(db, "auto_category", "1" if on else "0")
     flash(request, _("Category guessing is on") if on else _("Category guessing is off"))
+    return redirect("/settings")
+
+
+@router.post("/settings/package-photos", dependencies=admin)
+async def settings_package_photos(request: Request, db: Session = Depends(get_db)):
+    on = bool((await request.form()).get("on"))
+    set_setting(db, "package_photos", "1" if on else "0")
+    flash(request, _("Parts without a photo show the picture of their package") if on
+          else _("Package pictures are not shown instead of photos"))
     return redirect("/settings")
 
 

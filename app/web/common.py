@@ -4,10 +4,10 @@ from datetime import date, timedelta
 from fastapi import HTTPException, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .. import i18n, units
-from ..auth import is_admin
+from ..auth import is_admin, package_photos_enabled
 from ..config import BASE_DIR, MAX_UPLOAD_MB
 from ..domain import files, kicad, packages, parts
 from ..domain.attributes import display_attr, input_attr, short_attr
@@ -92,6 +92,16 @@ def _initials(name: str) -> str:
     return (name or "?").strip()[:1].upper() or "?"
 
 
+def _package_photo(part: Part) -> str:
+    """The picture of the package for a part without a photo of its own, if that is on in the settings; otherwise ""."""
+    db = object_session(part)
+    if part.photo or db is None or not package_photos_enabled(db):
+        return ""
+    if not any(a.key == "package" for a in part.category.fields):  # a value left from another category
+        return ""
+    return packages.image_url(str((part.attrs or {}).get("package") or ""), part.category)
+
+
 NBSP = " "
 
 
@@ -132,7 +142,7 @@ templates.env.globals.update(
     unit_label=units.unit_label, common_units=units.COMMON_UNITS,
     note_label=parts.note_label,
     ATTR_KINDS=ATTR_KINDS,
-    pkg_img=packages.image_url, pkg_note=packages.note, pkg_names=packages.other_names, pkg_groups=packages.picker,
+    package_photo=_package_photo, pkg_img=packages.image_url, pkg_note=packages.note, pkg_names=packages.other_names, pkg_groups=packages.picker,
     kicad_symbol=kicad.symbol_of, kicad_footprint=kicad.footprint_of,
     kicad_auto_symbol=kicad.auto_symbol, kicad_auto_footprint=kicad.auto_footprint,
     THEMES=THEMES, max_upload_mb=MAX_UPLOAD_MB, max_depth=MAX_DEPTH,

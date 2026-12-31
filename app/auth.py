@@ -66,6 +66,14 @@ def home_summary_enabled(db: Session) -> bool:
     return get_setting(db, "home_summary", "1") == "1"
 
 
+def package_photos_enabled(db: Session) -> bool:
+    """The settings checkbox: a part without a photo shows the picture of its package (off by default).
+    Asked for every row of a list, so the answer is kept for the request."""
+    if "package_photos" not in db.info:
+        db.info["package_photos"] = get_setting(db, "package_photos", "0") == "1"
+    return db.info["package_photos"]
+
+
 CATALOG_VIEWS = ("large", "small", "list", "compact")  # big cards with subcategories, small cards, a table, its sections only
 CATALOG_VIEW_COOKIE = "ecm_catview"  # each visitor's own choice, remembered in the browser
 
